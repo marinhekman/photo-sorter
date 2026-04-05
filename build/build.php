@@ -38,7 +38,7 @@ $includes = [
     '.env',
 ];
 
-$excludeDirs = ['var', 'tests', '.git', 'build'];
+$excludeDirs = ['var', 'tests', '.git', 'build', 'node_modules', 'tools'];
 
 echo "Adding files...\n";
 $count = 0;
@@ -122,12 +122,24 @@ loadEnvFile(getcwd() . '/.env.local');
 require PHAR_ROOT . '/vendor/autoload.php';
 
 use App\Kernel;
+use App\Command\ServeCommand;
+use App\Service\ImageScannerService;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Input\ArgvInput;
 
 $input  = new ArgvInput();
 $kernel = new Kernel('prod', false);
-$app    = new Application($kernel);
+$kernel->boot();
+
+$app = new Application($kernel);
+
+// Explicitly register ServeCommand since phar autoconfiguration may not discover it
+$container  = $kernel->getContainer();
+$serveCmd   = new ServeCommand(
+    (int) ($_ENV['SERVER_PORT'] ?? getenv('SERVER_PORT') ?: 8765),
+    $kernel->getProjectDir()
+);
+$app->add($serveCmd);
 $app->setDefaultCommand('app:serve', true);
 exit($app->run($input));
 
