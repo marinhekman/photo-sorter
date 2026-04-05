@@ -4,21 +4,45 @@ import { buildThumb }  from '../thumb_helper.js';
 export default class extends Controller {
   static targets = [
     'dirInput', 'progressWrap', 'progressBar', 'progressLabel', 'progressPct',
-    'groupsContainer', 'emptyState', 'processBar', 'processBtn', 'selectedCount', 'toast',
+    'groupsContainer', 'emptyState', 'processBar', 'processBtn', 'selectedCount',
+    'toast', 'videoModal', 'videoPlayer', 'videoFname',
     'statGroups', 'statFiles', 'statMoves', 'statDups',
   ];
   static values = { dir: String };
 
   connect() {
-    this.element.addEventListener('group:toast', e => this.showToast(e.detail.msg));
+    this.element.addEventListener('group:toast',       e => this.showToast(e.detail.msg));
+    this.element.addEventListener('group:playvideo',   e => this.openVideo(e.detail.path, e.detail.basename));
+    // Close modal on Escape
+    this._keyHandler = e => { if (e.key === 'Escape') this.closeVideo(); };
+    document.addEventListener('keydown', this._keyHandler);
 
-    // Prefer the server-normalized dirValue embedded in HTML over raw URL param
     const dir = this.dirValue || new URLSearchParams(window.location.search).get('dir');
     if (dir) {
       this.dirInputTarget.value = dir;
       this._resetUI();
       this._startScan(dir, false);
     }
+  }
+
+  disconnect() {
+    document.removeEventListener('keydown', this._keyHandler);
+  }
+
+  openVideo(path, basename) {
+    const player = this.videoPlayerTarget;
+    player.src   = '/api/video?path=' + encodeURIComponent(path);
+    this.videoFnameTarget.textContent    = basename;
+    this.videoModalTarget.style.display  = 'flex';
+    player.load();
+    player.play().catch(() => {});
+  }
+
+  closeVideo() {
+    const player = this.videoPlayerTarget;
+    player.pause();
+    player.src                           = '';
+    this.videoModalTarget.style.display  = 'none';
   }
 
   // Called by the Scan form submit — uses cache if available
@@ -104,16 +128,17 @@ export default class extends Controller {
         this._upsertGroup(group);
       }
 
+      // Show process bar as soon as we have at least one group — don't wait for done
+      if (this.groupsContainerTarget.querySelectorAll('.group').length > 0) {
+        this.processBarTarget.style.display = 'flex';
+      }
+
       if (res.done) break;
       await new Promise(r => setTimeout(r, 10));
     }
 
     this._setProgress(100, `Done — ${processed} images processed.`);
     setTimeout(() => this.progressWrapTarget.style.display = 'none', 2000);
-
-    if (this.groupsContainerTarget.querySelectorAll('.group').length > 0) {
-      this.processBarTarget.style.display = 'flex';
-    }
   }
 
   _setProgress(pct, label) {
@@ -130,8 +155,9 @@ export default class extends Controller {
     if (!el) {
       el = this._buildGroupEl(group);
       const groups = [...container.querySelectorAll('.group')];
-      const after  = groups.find(g => g.dataset.key > group.key);
-      after ? container.insertBefore(el, after) : container.appendChild(el);
+      // Sort descending — newest date (highest key) first
+      const before = groups.find(g => g.dataset.key < group.key);
+      before ? container.insertBefore(el, before) : container.appendChild(el);
     } else {
       el.dataset.total = group.totalFiles;
       el.dataset.dups  = group.files.filter(f => f.isDuplicate).length;
@@ -146,15 +172,23 @@ export default class extends Controller {
         }
       });
 
-      const row = el.querySelector('.show-more-row');
+      // Only update show-more if the user hasn't paginated beyond the initial batch.
+      // If they have, the row already has the correct offset — don't reset it.
+      const row            = el.querySelector('.show-more-row');
+      const currentOffset  = row ? parseInt(row.querySelector('.show-more-btn').dataset.offset, 10) : 0;
+      const initialOffset  = group.files.length;
+
       if (group.hasMore) {
-        if (row) {
-          row.querySelector('.show-more-btn').dataset.offset = group.files.length;
-          row.querySelector('.remaining').textContent = `(${group.hiddenCount} remaining)`;
-        } else {
+        if (!row) {
+          // No row yet — add one
           el.appendChild(this._buildShowMoreRow(group));
+        } else if (currentOffset <= initialOffset) {
+          // User hasn't gone beyond initial batch — safe to update
+          row.querySelector('.show-more-btn').dataset.offset = initialOffset;
+          row.querySelector('.remaining').textContent = `(${group.hiddenCount} remaining)`;
         }
-      } else if (row) {
+        // If currentOffset > initialOffset, user has paginated — leave row alone
+      } else if (row && currentOffset <= initialOffset) {
         row.remove();
       }
     }

@@ -21,7 +21,7 @@
 
 ###> npm / webpack ###
 /node_modules/
-/public/build/
+/public/build/  # run "npm run build" before building the phar
 package-lock.json
 ###< npm / webpack ###
 
@@ -44,6 +44,3 @@ Thumbs.db
 /.phpunit.result.cache
 /.phpunit.cache/
 ###< PHP ###
-
-.idea
-

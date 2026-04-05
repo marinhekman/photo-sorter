@@ -72,6 +72,19 @@
   </div>
 </main>
 
+<div id="video-modal" class="video-modal" style="display:none;" data-scanner-target="videoModal">
+  <div class="video-modal-backdrop" data-action="click->scanner#closeVideo"></div>
+  <div class="video-modal-inner">
+    <button class="video-modal-close" data-action="click->scanner#closeVideo">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+    <video data-scanner-target="videoPlayer" controls autoplay>
+      Your browser does not support the video tag.
+    </video>
+    <div class="video-modal-fname" data-scanner-target="videoFname"></div>
+  </div>
+</div>
+
 <div id="toast" data-scanner-target="toast"></div>
 
 <script src="/build/app.js" defer></script>

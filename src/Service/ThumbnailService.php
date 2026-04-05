@@ -6,8 +6,8 @@ namespace App\Service;
  * Extracts the embedded EXIF thumbnail from a JPEG file.
  * Falls back to GD-based generation if no embedded thumbnail is found.
  *
- * Embedded thumbnails are tiny (typically 160x120px) and already cached
- * inside the JPEG — extraction is near-instant and requires no GD processing.
+ * The thumbnail source ('exif' or 'gd') is encoded in the cache filename
+ * so it is always known, even on repeat loads from cache.
  */
 class ThumbnailService
 {
@@ -21,7 +21,8 @@ class ThumbnailService
     }
 
     /**
-     * Returns ['path' => string|null, 'source' => 'cache'|'exif'|'gd'|null]
+     * Returns ['path' => string|null, 'source' => 'exif'|'gd'|null]
+     * Source is always known — it is encoded in the cache filename suffix.
      */
     public function getThumbnailInfo(string $imagePath): array
     {
@@ -29,20 +30,26 @@ class ThumbnailService
 
         @\mkdir($this->cacheDir, 0777, true);
 
-        $cacheKey  = \md5($imagePath . \filemtime($imagePath));
-        $cachePath = $this->cacheDir . DIRECTORY_SEPARATOR . $cacheKey . '.jpg';
+        $cacheKey = \md5($imagePath . \filemtime($imagePath));
 
-        if (\file_exists($cachePath)) {
-            return ['path' => $cachePath, 'source' => 'cache'];
+        // Check for existing cached file — source is encoded in the filename suffix
+        foreach (['exif', 'gd'] as $source) {
+            $cachePath = $this->cachePath($cacheKey, $source);
+            if (\file_exists($cachePath)) {
+                return ['path' => $cachePath, 'source' => $source];
+            }
         }
 
+        // Generate and cache with source suffix
         $embedded = $this->extractEmbedded($imagePath);
         if ($embedded !== null) {
+            $cachePath = $this->cachePath($cacheKey, 'exif');
             \file_put_contents($cachePath, $embedded);
             return ['path' => $cachePath, 'source' => 'exif'];
         }
 
-        $path = $this->generateWithGd($imagePath, $cachePath);
+        $cachePath = $this->cachePath($cacheKey, 'gd');
+        $path      = $this->generateWithGd($imagePath, $cachePath);
         return ['path' => $path, 'source' => $path ? 'gd' : null];
     }
 
@@ -56,8 +63,13 @@ class ThumbnailService
 
     // -------------------------------------------------------------------------
 
+    private function cachePath(string $key, string $source): string
+    {
+        return $this->cacheDir . DIRECTORY_SEPARATOR . $key . '.' . $source . '.jpg';
+    }
+
     /**
-     * Extract the embedded JPEG thumbnail from EXIF data.
+     * Extract the embedded JPEG thumbnail via exif_thumbnail().
      * Returns raw JPEG bytes or null if not available.
      */
     private function extractEmbedded(string $path): ?string

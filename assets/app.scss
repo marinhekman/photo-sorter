@@ -235,6 +235,23 @@ main {
   gap: .6rem;
 }
 
+.thumb-file-icon {
+  width: 120px;
+  height: 120px;
+  border-radius: 6px;
+  background: $border;
+  border: 2px solid darken($border, 5%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  color: $text-muted;
+
+  i    { font-size: 2.5rem; }
+  span { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; }
+}
+
 .thumb-item {
   width: 120px;
   text-align: center;
@@ -306,8 +323,17 @@ main {
   }
 }
 
-.badge-dup     { background: $accent-red;  color: #fff; }
-.badge-renamed { background: $accent-gold; color: #000; }
+.thumb-video:hover .thumb-file-icon {
+  border-color: $accent;
+  color: $text;
+
+  i { color: $accent; }
+}
+
+.thumb-file-icon--clickable {
+  border: 2px solid $border;
+  transition: border-color .15s, color .15s;
+}
 
 // ── Show more ─────────────────────────────────────────────────────────────────
 .show-more-row {
@@ -357,6 +383,71 @@ main {
   color: #555;
 
   p { font-size: 1.1rem; }
+}
+
+// ── Video modal ───────────────────────────────────────────────────────────────
+.video-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.video-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, .85);
+  cursor: pointer;
+}
+
+.video-modal-inner {
+  position: relative;
+  z-index: 1;
+  background: $surface;
+  border-radius: 12px;
+  padding: 1rem;
+  max-width: 90vw;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  gap: .6rem;
+  box-shadow: 0 8px 40px rgba(0,0,0,.6);
+
+  video {
+    max-width: 80vw;
+    max-height: 75vh;
+    border-radius: 8px;
+    outline: none;
+  }
+}
+
+.video-modal-close {
+  position: absolute;
+  top: .5rem;
+  right: .5rem;
+  background: rgba(0,0,0,.5);
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 1rem;
+  padding: 0;
+
+  &:hover { background: $accent; opacity: 1; }
+}
+
+.video-modal-fname {
+  font-size: .8rem;
+  color: $text-muted;
+  text-align: center;
+  word-break: break-all;
 }
 
 // ── Toast ─────────────────────────────────────────────────────────────────────

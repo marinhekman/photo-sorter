@@ -4,7 +4,16 @@ namespace App\Service;
 
 class ImageScannerService
 {
-    private const SUPPORTED = ['.jpg', '.jpeg'];
+    private const SUPPORTED = [
+        // Images — thumbnail supported
+        '.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.tiff', '.tif',
+        // Videos
+        '.mp4', '.mov', '.avi', '.mkv', '.3gp', '.wmv', '.m4v', '.mts', '.m2ts',
+        // Other
+        '.heic', '.heif', '.raw', '.dng', '.cr2', '.nef',
+    ];
+
+    private const THUMB_SUPPORTED = ['.jpg', '.jpeg', '.png', '.webp'];
 
     private array $groups = [];
     private array $labelOverrides = [];
@@ -25,31 +34,27 @@ class ImageScannerService
     // Public API
     // -------------------------------------------------------------------------
 
-    /**
-     * Phase 1: collect all image file paths (fast, no EXIF).
-     * Resets any previous scan state.
-     */
     public function initScan(string $sourceDir): int
     {
-        // Resume an incomplete scan for the same directory
         if ($this->canResume($sourceDir)) {
             return \count($this->pendingFiles);
         }
 
-        // Otherwise always start fresh
         $this->groups         = [];
         $this->pendingFiles   = [];
         $this->labelOverrides = [];
         $this->collectFiles($sourceDir);
+
+        // Sort descending by basename so newest files (date-prefixed) are processed first
+        \usort($this->pendingFiles, function(string $a, string $b): int {
+            return \strcmp(\basename($b), \basename($a));
+        });
+
         $this->saveState();
         $this->savePending();
         return \count($this->pendingFiles);
     }
 
-    /**
-     * Only resume if we have pending files left from an incomplete scan
-     * of the exact same source directory. Never reuse a completed scan.
-     */
     private function canResume(string $sourceDir): bool
     {
         if (\count($this->pendingFiles) === 0) return false;
@@ -61,20 +66,14 @@ class ImageScannerService
         return ($data['sourceDir'] ?? '') === $sourceDir;
     }
 
-    /**
-     * Phase 2: process up to $batchSize pending files.
-     * Returns ['processed' => int, 'remaining' => int, 'newGroups' => array]
-     */
     public function processBatch(int $batchSize = 20): array
     {
         $batch     = \array_splice($this->pendingFiles, 0, $batchSize);
         $newGroups = [];
 
         foreach ($batch as $path) {
-            $keysBefore = \array_keys($this->groups);
             $this->processFile($path);
-            $keysAfter = \array_keys($this->groups);
-            foreach ($keysAfter as $k) {
+            foreach (\array_keys($this->groups) as $k) {
                 if ($k !== '__sourceDir') $newGroups[$k] = true;
             }
         }
@@ -98,7 +97,6 @@ class ImageScannerService
         ];
     }
 
-    /** Return all groups (with label overrides applied). */
     public function getGroups(): array
     {
         $out = [];
@@ -146,7 +144,6 @@ class ImageScannerService
     // Scanning internals
     // -------------------------------------------------------------------------
 
-    /** Recursively collect all supported image paths — no EXIF read here. */
     private function collectFiles(string $dir): void
     {
         $entries = @\scandir($dir);
@@ -169,16 +166,28 @@ class ImageScannerService
 
     private function processFile(string $path): void
     {
-        $exif = @\exif_read_data($path);
-        if ($exif === false) return;
+        $pathInfo = \pathinfo($path);
+        $ext      = \strtolower('.' . ($pathInfo['extension'] ?? ''));
 
-        // ── Date resolution ──────────────────────────────────────────────────
-        $dateStr = $exif['DateTimeOriginal']
-            ?? (isset($exif['FileDateTime'])
-                ? \date('Y:m:d H:i:s', $exif['FileDateTime'])
-                : null);
+        // Try EXIF for supported image types
+        $exif      = \in_array($ext, self::THUMB_SUPPORTED, true) ? @\exif_read_data($path) : false;
+        $dateStr   = null;
+        $userLabel = null;
 
-        if (!$dateStr) return;
+        if ($exif !== false) {
+            $dateStr   = $exif['DateTimeOriginal']
+                ?? (isset($exif['FileDateTime'])
+                    ? \date('Y:m:d H:i:s', $exif['FileDateTime'])
+                    : null);
+            $userLabel = $this->extractUserLabel($exif);
+        }
+
+        // For non-EXIF files, extract date from filename only — skip if not found
+        if (!$dateStr) {
+            $dateStr = $this->extractDateFromFilename($pathInfo['basename']);
+        }
+
+        if (!$dateStr) return; // cannot determine date — leave file untouched
 
         [$datePart] = \explode(' ', $dateStr);
         [$y, $m, $d] = \explode(':', $datePart);
@@ -186,14 +195,11 @@ class ImageScannerService
 
         if (!\checkdate((int)$m, (int)$d, (int)$y)) return;
 
-        // ── User label (Artist or UserComment) ───────────────────────────────
-        $userLabel = $this->extractUserLabel($exif);
-
-        // ── Target directory ─────────────────────────────────────────────────
-        $outputRoot = \trim(\getenv('PHOTO_SORTER_OUTPUT_ROOT') ?: $this->projectDir);
-        $outputRoot = \rtrim($outputRoot, " \t\n\r\0\x0B" . DIRECTORY_SEPARATOR);
-        $parentDir   = $outputRoot . DIRECTORY_SEPARATOR . $y;
-        $defaultDir  = $parentDir . DIRECTORY_SEPARATOR . $y . '.' . $m . '.' . $d;
+        // ── User label ───────────────────────────────────────────────────────
+        $outputRoot   = \trim(\getenv('PHOTO_SORTER_OUTPUT_ROOT') ?: $this->projectDir);
+        $outputRoot   = \rtrim($outputRoot, " \t\n\r\0\x0B" . DIRECTORY_SEPARATOR);
+        $parentDir    = $outputRoot . DIRECTORY_SEPARATOR . $y;
+        $defaultDir   = $parentDir . DIRECTORY_SEPARATOR . $y . '.' . $m . '.' . $d;
         $defaultLabel = $y . '.' . $m . '.' . $d;
 
         if ($userLabel) {
@@ -203,16 +209,15 @@ class ImageScannerService
         $groupKey = $defaultDir;
 
         // ── Collision / duplicate detection ──────────────────────────────────
-        $pathInfo    = \pathinfo($path);
         $targetFile  = $defaultDir . DIRECTORY_SEPARATOR . $pathInfo['basename'];
         $isDuplicate = false;
         $isRenamed   = false;
         $finalTarget = $targetFile;
 
         if (\file_exists($targetFile)) {
-            $srcSize  = \filesize($path);
-            $srcMd5   = \md5_file($path);
-            $siblings = @\scandir($defaultDir) ?: [];
+            $srcSize   = \filesize($path);
+            $srcMd5    = \md5_file($path);
+            $siblings  = @\scandir($defaultDir) ?: [];
             $duplicate = false;
             foreach ($siblings as $sib) {
                 if ($sib === '.' || $sib === '..') continue;
@@ -258,24 +263,52 @@ class ImageScannerService
         }
 
         $this->groups[$groupKey]['files'][] = [
-            'path'        => $path,
-            'basename'    => $pathInfo['basename'],
-            'targetFile'  => $finalTarget,
-            'isDuplicate' => $isDuplicate,
-            'isRenamed'   => $isRenamed,
-            'makerNote'   => $userLabel,
+            'path'           => $path,
+            'basename'       => $pathInfo['basename'],
+            'extension'      => \strtolower($pathInfo['extension'] ?? ''),
+            'targetFile'     => $finalTarget,
+            'isDuplicate'    => $isDuplicate,
+            'isRenamed'      => $isRenamed,
+            'makerNote'      => $userLabel,
+            'thumbSupported' => \in_array($ext, self::THUMB_SUPPORTED, true),
         ];
 
-        // Last user label in the group wins
         if ($userLabel && !$isDuplicate) {
             $this->groups[$groupKey]['defaultLabel'] = $y . '.' . $m . '.' . $d . ' ' . $userLabel;
         }
     }
 
     /**
+     * Try to extract a date from common Android/camera filename patterns:
+     *   20260307_163554.mp4       → 2026:03:07 16:35:54
+     *   VID_20260307_163554.mp4   → 2026:03:07 16:35:54
+     *   IMG_20260307_163554.jpg   → 2026:03:07 16:35:54
+     *   2026-03-07 16.35.54.mp4  → 2026:03:07 16:35:54
+     */
+    private function extractDateFromFilename(string $basename): ?string
+    {
+        if (\preg_match('/(?:^|[_\-])(\d{4})(\d{2})(\d{2})[_\-]?(\d{2})?(\d{2})?(\d{2})?/i', $basename, $m)) {
+            [$y, $mo, $d] = [$m[1], $m[2], $m[3]];
+            $h  = $m[4] ?? '00';
+            $mi = $m[5] ?? '00';
+            $s  = $m[6] ?? '00';
+            if (\checkdate((int)$mo, (int)$d, (int)$y)) {
+                return "$y:$mo:$d $h:$mi:$s";
+            }
+        }
+
+        if (\preg_match('/(\d{4})[-_](\d{2})[-_](\d{2})[ _](\d{2})[.\-](\d{2})[.\-](\d{2})/i', $basename, $m)) {
+            if (\checkdate((int)$m[2], (int)$m[3], (int)$m[1])) {
+                return "$m[1]:$m[2]:$m[3] $m[4]:$m[5]:$m[6]";
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Try to extract a user-supplied folder label from the EXIF Artist field.
      * Set via Open Camera: Settings → Photo settings → Artist.
-     * Only accepted if it survives a printable-ASCII filter and is ≤ 64 chars.
      */
     private function extractUserLabel(array $exif): ?string
     {
@@ -298,7 +331,6 @@ class ImageScannerService
             $data                 = \json_decode(\file_get_contents($this->stateFile), true);
             $this->groups         = $data['groups']         ?? [];
             $this->labelOverrides = $data['labelOverrides'] ?? [];
-            // sourceDir is stored at top level, also inside groups['__sourceDir']
         }
         if (\file_exists($this->pendingFile)) {
             $this->pendingFiles = \json_decode(\file_get_contents($this->pendingFile), true) ?? [];

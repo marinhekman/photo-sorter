@@ -147,19 +147,61 @@ class ApiController extends AbstractController
         ]);
     }
 
-    // -------------------------------------------------------------------------
+    /**
+     * Stream a video file for the modal player.
+     * GET /api/video?path=/absolute/path/to/video.mp4
+     */
+    #[Route('/video', name: 'api_video', methods: ['GET'])]
+    public function video(Request $request): Response
+    {
+        $path = $request->query->get('path', '');
+
+        if (!$this->isAllowedPath($path)) {
+            return new Response('Forbidden', 403);
+        }
+
+        if (!\file_exists($path)) {
+            return new Response('Not found', 404);
+        }
+
+        $ext      = \strtolower(\pathinfo($path, PATHINFO_EXTENSION));
+        $mimeMap  = [
+            'mp4'  => 'video/mp4',
+            'mov'  => 'video/quicktime',
+            'm4v'  => 'video/mp4',
+            'avi'  => 'video/x-msvideo',
+            'mkv'  => 'video/x-matroska',
+            '3gp'  => 'video/3gpp',
+            'wmv'  => 'video/x-ms-wmv',
+            'mts'  => 'video/mp2t',
+            'm2ts' => 'video/mp2t',
+        ];
+        $mime = $mimeMap[$ext] ?? 'video/mp4';
+
+        return new BinaryFileResponse($path, 200, [
+            'Content-Type' => $mime,
+        ]);
+    }
+
+
 
     private function shapeFile(array $f): array
     {
-        $info = $this->thumbnails->getThumbnailInfo($f['path']);
+        $thumbSupported = $f['thumbSupported'] ?? false;
+        $info = $thumbSupported
+            ? $this->thumbnails->getThumbnailInfo($f['path'])
+            : ['path' => null, 'source' => null];
+
         return [
-            'path'        => $f['path'],
-            'basename'    => $f['basename'],
-            'targetFile'  => \basename($f['targetFile']),
-            'isDuplicate' => $f['isDuplicate'],
-            'isRenamed'   => $f['isRenamed'],
-            'thumbUrl'    => '/api/thumb?path=' . \urlencode($f['path']),
-            'thumbSource' => $info['source'],
+            'path'           => $f['path'],
+            'basename'       => $f['basename'],
+            'extension'      => $f['extension'] ?? '',
+            'targetFile'     => \basename($f['targetFile']),
+            'isDuplicate'    => $f['isDuplicate'],
+            'isRenamed'      => $f['isRenamed'],
+            'thumbSupported' => $thumbSupported,
+            'thumbUrl'       => $thumbSupported ? '/api/thumb?path=' . \urlencode($f['path']) : null,
+            'thumbSource'    => $info['source'],
         ];
     }
 
