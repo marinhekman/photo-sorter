@@ -1,13 +1,17 @@
 <?php
 
 // No execution time limit — scanning large directories can take a while.
-// Individual batch requests are fast; only the initial file collection
-// and thumbnail generation may take longer on first run.
 set_time_limit(0);
 
 use App\Kernel;
 
-require_once dirname(__DIR__) . '/vendor/autoload_runtime.php';
+// When running as a phar, vendor/ lives inside the phar, not next to public/
+$pharRunning = Phar::running(false);
+$vendorDir   = $pharRunning
+    ? 'phar://' . str_replace('\\', '/', $pharRunning) . '/vendor'
+    : dirname(__DIR__) . '/vendor';
+
+require_once $vendorDir . '/autoload_runtime.php';
 
 return function (array $context) {
     return new Kernel($context['APP_ENV'], (bool) $context['APP_DEBUG']);
