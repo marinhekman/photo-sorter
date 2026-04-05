@@ -82,30 +82,43 @@ $stub = <<<'STUB'
 define('PHAR_ROOT', 'phar://sort.phar');
 define('PHAR_RUNNING', true);
 
-// Reroute project dir to a writable temp location for var/ (cache, sessions, thumbs)
 $tmpDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'photo-sorter';
 @mkdir($tmpDir . '/var/cache/prod', 0777, true);
 @mkdir($tmpDir . '/var/log',        0777, true);
 @mkdir($tmpDir . '/var/thumbs',     0777, true);
 define('PHOTO_SORTER_VAR', $tmpDir . '/var');
-
-// Override kernel var dir via env
 putenv('APP_VAR_DIR=' . $tmpDir . '/var');
 
-// Load .env from inside the phar
-$dotenv = PHAR_ROOT . '/.env';
-if (file_exists($dotenv)) {
-    foreach (parse_ini_file($dotenv) as $k => $v) {
-        if (!getenv($k)) putenv("$k=$v");
+/**
+ * Minimal .env parser — handles comments, blank lines and quoted values.
+ * Works inside a phar where parse_ini_file() can fail on complex .env files.
+ */
+function loadEnvFile(string $path): void {
+    if (!file_exists($path)) return;
+    foreach (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+        $line = trim($line);
+        if ($line === '' || $line[0] === '#') continue;          // skip comments
+        if (!str_contains($line, '=')) continue;                  // skip invalid lines
+        [$key, $val] = explode('=', $line, 2);
+        $key = trim($key);
+        $val = trim($val);
+        // Strip surrounding quotes
+        if (strlen($val) >= 2 &&
+            (($val[0] === '"' && $val[-1] === '"') ||
+             ($val[0] === "'" && $val[-1] === "'"))) {
+            $val = substr($val, 1, -1);
+        }
+        // Strip inline comments (unquoted values only)
+        if (($pos = strpos($val, ' #')) !== false) {
+            $val = trim(substr($val, 0, $pos));
+        }
+        if (!getenv($key)) putenv("$key=$val");
     }
 }
-// Load .env.local from the CWD (outside phar, user-editable)
-$localEnv = getcwd() . '/.env.local';
-if (file_exists($localEnv)) {
-    foreach (parse_ini_file($localEnv) as $k => $v) {
-        putenv("$k=$v");
-    }
-}
+
+// Load .env from inside the phar, then .env.local from CWD (user overrides)
+loadEnvFile(PHAR_ROOT . '/.env');
+loadEnvFile(getcwd() . '/.env.local');
 
 require PHAR_ROOT . '/vendor/autoload.php';
 
