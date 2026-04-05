@@ -5,10 +5,11 @@ set_time_limit(0);
 
 use App\Kernel;
 
-// When running as a phar, vendor/ lives inside the phar, not next to public/
-$pharRunning = Phar::running(false);
-$vendorDir   = $pharRunning
-    ? 'phar://' . str_replace('\\', '/', $pharRunning) . '/vendor'
+// When running as a phar, vendor/ lives inside the phar.
+// PHAR_PATH is set by the phar stub and passed through via environment.
+$pharPath  = getenv('PHAR_PATH');
+$vendorDir = $pharPath
+    ? 'phar://' . str_replace('\\', '/', $pharPath) . '/vendor'
     : dirname(__DIR__) . '/vendor';
 
 require_once $vendorDir . '/autoload_runtime.php';

@@ -25,6 +25,20 @@ if (file_exists($outputFile)) {
     echo "Removed old sort.phar\n";
 }
 
+// Clean up extracted temp dir so next run re-extracts fresh files
+$tmpDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'photo-sorter';
+if (is_dir($tmpDir)) {
+    $it = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($tmpDir, RecursiveDirectoryIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST
+    );
+    foreach ($it as $f) {
+        $f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname());
+    }
+    rmdir($tmpDir);
+    echo "Cleaned temp dir\n";
+}
+
 $phar = new Phar($outputFile, 0, 'sort.phar');
 $phar->startBuffering();
 
@@ -118,6 +132,9 @@ function loadEnvFile(string $path): void {
 // Load .env from inside the phar, then .env.local from CWD (user overrides)
 loadEnvFile(PHAR_ROOT . '/.env');
 loadEnvFile(getcwd() . '/.env.local');
+
+// Set PHAR_PATH so index.php can find vendor/ inside the phar
+putenv('PHAR_PATH=' . __FILE__);
 
 require PHAR_ROOT . '/vendor/autoload.php';
 

@@ -88,8 +88,9 @@ class ServeCommand extends Command
         if (PHP_OS_FAMILY === 'Windows') {
             putenv('PHOTO_SORTER_OUTPUT_ROOT=' . $outputRoot);
             $cmd = sprintf(
-                'SET "PHOTO_SORTER_OUTPUT_ROOT=%s" && %s -S 127.0.0.1:%d -t %s %s',
+                'SET "PHOTO_SORTER_OUTPUT_ROOT=%s" && SET "PHAR_PATH=%s" && %s -S 127.0.0.1:%d -t %s %s',
                 $outputRoot,
+                $pharPath ?: '',
                 PHP_BINARY,
                 $port,
                 escapeshellarg($publicDir),
@@ -97,8 +98,9 @@ class ServeCommand extends Command
             );
         } else {
             $cmd = sprintf(
-                'PHOTO_SORTER_OUTPUT_ROOT=%s %s -S 127.0.0.1:%d -t %s %s',
+                'PHOTO_SORTER_OUTPUT_ROOT=%s PHAR_PATH=%s %s -S 127.0.0.1:%d -t %s %s',
                 escapeshellarg($outputRoot),
+                escapeshellarg($pharPath ?: ''),
                 PHP_BINARY,
                 $port,
                 escapeshellarg($publicDir),
