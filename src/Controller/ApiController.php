@@ -27,22 +27,6 @@ class ApiController extends AbstractController
      * Force a fresh scan, ignoring any cached state.
      * POST /api/scan/init  { dir, force: true }
      */
-    #[Route('/debug', name: 'api_debug', methods: ['GET'])]
-    public function debug(Request $request): JsonResponse
-    {
-        $dir = $request->query->get('dir', '');
-        return $this->json([
-            'received_dir'   => $dir,
-            'normalized_dir' => $this->normalizePath($dir),
-            'is_dir'         => \is_dir($this->normalizePath($dir)),
-            'os_family'      => \PHP_OS_FAMILY,
-            'getcwd'         => \getcwd(),
-            'scandir'        => \is_dir($this->normalizePath($dir))
-                ? \scandir($this->normalizePath($dir))
-                : 'n/a',
-        ]);
-    }
-
     #[Route('/scan/init', name: 'api_scan_init', methods: ['POST'])]
     public function scanInit(Request $request): JsonResponse
     {

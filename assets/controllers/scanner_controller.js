@@ -9,15 +9,14 @@ export default class extends Controller {
   static values = { dir: String };
 
   connect() {
-    // Listen for toast events bubbled up from group controllers
     this.element.addEventListener('group:toast', e => this.showToast(e.detail.msg));
 
-    const params = new URLSearchParams(window.location.search);
-    const dir    = params.get('dir') || this.dirValue;
+    // Prefer the server-normalized dirValue embedded in HTML over raw URL param
+    const dir = this.dirValue || new URLSearchParams(window.location.search).get('dir');
     if (dir) {
       this.dirInputTarget.value = dir;
       this._resetUI();
-      this._startScan(dir);
+      this._startScan(dir, false);
     }
   }
 

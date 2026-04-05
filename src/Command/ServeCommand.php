@@ -72,17 +72,33 @@ class ServeCommand extends Command
 
         $this->openBrowser($url);
 
-        // Pass output root to the web process via environment
+        // Pass output root to the web process via environment.
+        // putenv() alone may not be inherited by child processes on Windows,
+        // so we prefix it directly onto the command.
         putenv('PHOTO_SORTER_OUTPUT_ROOT=' . $outputRoot);
+        $_ENV['PHOTO_SORTER_OUTPUT_ROOT'] = $outputRoot;
 
         $router = $this->projectDir . '/public/router.php';
-        $cmd    = sprintf(
-            '%s -S 127.0.0.1:%d -t %s %s',
-            PHP_BINARY,
-            $port,
-            escapeshellarg($this->projectDir . '/public'),
-            escapeshellarg($router),
-        );
+
+        if (PHP_OS_FAMILY === 'Windows') {
+            $cmd = sprintf(
+                'SET PHOTO_SORTER_OUTPUT_ROOT=%s && %s -S 127.0.0.1:%d -t %s %s',
+                $outputRoot,
+                PHP_BINARY,
+                $port,
+                escapeshellarg($this->projectDir . '/public'),
+                escapeshellarg($router),
+            );
+        } else {
+            $cmd = sprintf(
+                'PHOTO_SORTER_OUTPUT_ROOT=%s %s -S 127.0.0.1:%d -t %s %s',
+                escapeshellarg($outputRoot),
+                PHP_BINARY,
+                $port,
+                escapeshellarg($this->projectDir . '/public'),
+                escapeshellarg($router),
+            );
+        }
 
         passthru($cmd);
 
