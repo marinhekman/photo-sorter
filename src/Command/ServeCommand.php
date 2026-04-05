@@ -72,21 +72,27 @@ class ServeCommand extends Command
 
         $this->openBrowser($url);
 
-        // Pass output root to the web process via environment.
-        // putenv() alone may not be inherited by child processes on Windows,
-        // so we prefix it directly onto the command.
-        putenv('PHOTO_SORTER_OUTPUT_ROOT=' . $outputRoot);
-        $_ENV['PHOTO_SORTER_OUTPUT_ROOT'] = $outputRoot;
+        // Resolve public dir — when running as a phar, PHP's built-in server
+        // needs a real filesystem path, so we extract public/ to a temp dir.
+        $publicDir = $pharPath
+            ? $this->extractPublicDir($pharPath)
+            : $this->projectDir . '/public';
 
-        $router = $this->projectDir . '/public/router.php';
+        if (!$publicDir) {
+            $io->error('Could not prepare public directory.');
+            return Command::FAILURE;
+        }
+
+        $router = $publicDir . '/router.php';
 
         if (PHP_OS_FAMILY === 'Windows') {
+            putenv('PHOTO_SORTER_OUTPUT_ROOT=' . $outputRoot);
             $cmd = sprintf(
-                'SET PHOTO_SORTER_OUTPUT_ROOT=%s && %s -S 127.0.0.1:%d -t %s %s',
+                'SET "PHOTO_SORTER_OUTPUT_ROOT=%s" && %s -S 127.0.0.1:%d -t %s %s',
                 $outputRoot,
                 PHP_BINARY,
                 $port,
-                escapeshellarg($this->projectDir . '/public'),
+                escapeshellarg($publicDir),
                 escapeshellarg($router),
             );
         } else {
@@ -95,7 +101,7 @@ class ServeCommand extends Command
                 escapeshellarg($outputRoot),
                 PHP_BINARY,
                 $port,
-                escapeshellarg($this->projectDir . '/public'),
+                escapeshellarg($publicDir),
                 escapeshellarg($router),
             );
         }
@@ -103,6 +109,53 @@ class ServeCommand extends Command
         passthru($cmd);
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * Extract public/ from the phar to a temp directory.
+     * Uses a stamp file to avoid re-extracting on every run.
+     */
+    private function extractPublicDir(string $pharPath): ?string
+    {
+        $tmpDir    = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'photo-sorter';
+        $tmpPublic = $tmpDir . DIRECTORY_SEPARATOR . 'public';
+        $stampFile = $tmpDir . DIRECTORY_SEPARATOR . '.phar_mtime';
+
+        $pharMtime = (int) filemtime($pharPath);
+
+        // Reuse existing extraction if phar hasn't changed
+        if (is_dir($tmpPublic)
+            && file_exists($stampFile)
+            && (int) file_get_contents($stampFile) === $pharMtime
+        ) {
+            return $tmpPublic;
+        }
+
+        // Extract public/ from the phar
+        try {
+            $phar = new \Phar($pharPath);
+            foreach (new \RecursiveIteratorIterator($phar) as $file) {
+                /** @var \PharFileInfo $file */
+                $rel = ltrim(
+                    str_replace(
+                        'phar://' . str_replace('\\', '/', $pharPath) . '/',
+                        '',
+                        str_replace('\\', '/', $file->getPathname())
+                    ),
+                    '/'
+                );
+                if (!str_starts_with($rel, 'public/')) continue;
+
+                $dest = $tmpPublic . DIRECTORY_SEPARATOR . substr($rel, 7);
+                @mkdir(dirname($dest), 0777, true);
+                file_put_contents($dest, file_get_contents($file->getPathname()));
+            }
+        } catch (\Exception $e) {
+            return null;
+        }
+
+        file_put_contents($stampFile, (string) $pharMtime);
+        return $tmpPublic;
     }
 
     private function openBrowser(string $url): void
@@ -117,15 +170,10 @@ class ServeCommand extends Command
         }
     }
 
-    /**
-     * Normalize a path that may come from Git Bash (e.g. /d/Temp/foo)
-     * to a Windows path (D:\Temp\foo) when running on Windows.
-     */
     private function normalizePath(string $path): string
     {
         if (PHP_OS_FAMILY !== 'Windows') return $path;
 
-        // Convert /d/Temp/foo → D:\Temp\foo
         if (\preg_match('#^/([a-zA-Z])(/.*)$#', $path, $m)) {
             $path = \strtoupper($m[1]) . ':' . \str_replace('/', '\\', $m[2]);
         }
