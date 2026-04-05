@@ -1,37 +1,19 @@
 <?php
 
-namespace App;
+set_time_limit(0);
 
-use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
-use Symfony\Component\HttpKernel\Kernel as BaseKernel;
-
-class Kernel extends BaseKernel
-{
-    use MicroKernelTrait;
-
-    public function getCacheDir(): string
-    {
-        $varDir = $this->getVarDir();
-
-        // When running as a phar, use the pre-warmed cache bundled inside it.
-        // The cache is read-only inside the phar which is fine for prod.
-        $pharPath = getenv('PHAR_PATH');
-        if ($pharPath) {
-            return 'phar://' . str_replace('\\', '/', $pharPath) . '/var/cache/' . $this->environment;
-        }
-
-        return $varDir . '/cache/' . $this->environment;
-    }
-
-    public function getLogDir(): string
-    {
-        return $this->getVarDir() . '/log';
-    }
-
-    private function getVarDir(): string
-    {
-        $varDir = getenv('APP_VAR_DIR');
-        if ($varDir) return $varDir;
-        return $this->getProjectDir() . '/var';
-    }
+// When running as a phar child process, we need to explicitly register
+// the phar so its stream wrapper is available for class autoloading.
+$pharPath = getenv('PHAR_PATH');
+if ($pharPath && file_exists($pharPath)) {
+    \Phar::loadPhar($pharPath, 'sort.phar');
+    require_once 'phar://sort.phar/vendor/autoload_runtime.php';
+} else {
+    require_once dirname(__DIR__) . '/vendor/autoload_runtime.php';
 }
+
+use App\Kernel;
+
+return function (array $context) {
+    return new Kernel($context['APP_ENV'], (bool) $context['APP_DEBUG']);
+};
