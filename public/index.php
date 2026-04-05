@@ -1,19 +1,37 @@
 <?php
 
-// No execution time limit — scanning large directories can take a while.
-set_time_limit(0);
+namespace App;
 
-use App\Kernel;
+use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
+use Symfony\Component\HttpKernel\Kernel as BaseKernel;
 
-// When running as a phar, vendor/ lives inside the phar.
-// PHAR_PATH is set by the phar stub and passed through via environment.
-$pharPath  = getenv('PHAR_PATH');
-$vendorDir = $pharPath
-    ? 'phar://' . str_replace('\\', '/', $pharPath) . '/vendor'
-    : dirname(__DIR__) . '/vendor';
+class Kernel extends BaseKernel
+{
+    use MicroKernelTrait;
 
-require_once $vendorDir . '/autoload_runtime.php';
+    public function getCacheDir(): string
+    {
+        $varDir = $this->getVarDir();
 
-return function (array $context) {
-    return new Kernel($context['APP_ENV'], (bool) $context['APP_DEBUG']);
-};
+        // When running as a phar, use the pre-warmed cache bundled inside it.
+        // The cache is read-only inside the phar which is fine for prod.
+        $pharPath = getenv('PHAR_PATH');
+        if ($pharPath) {
+            return 'phar://' . str_replace('\\', '/', $pharPath) . '/var/cache/' . $this->environment;
+        }
+
+        return $varDir . '/cache/' . $this->environment;
+    }
+
+    public function getLogDir(): string
+    {
+        return $this->getVarDir() . '/log';
+    }
+
+    private function getVarDir(): string
+    {
+        $varDir = getenv('APP_VAR_DIR');
+        if ($varDir) return $varDir;
+        return $this->getProjectDir() . '/var';
+    }
+}

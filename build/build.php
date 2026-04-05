@@ -25,7 +25,7 @@ if (file_exists($outputFile)) {
     echo "Removed old sort.phar\n";
 }
 
-// Clean up extracted temp dir so next run re-extracts fresh files
+// Clean up extracted temp dir
 $tmpDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'photo-sorter';
 if (is_dir($tmpDir)) {
     $it = new RecursiveIteratorIterator(
@@ -39,6 +39,22 @@ if (is_dir($tmpDir)) {
     echo "Cleaned temp dir\n";
 }
 
+// Pre-warm the Symfony cache so it's included in the phar
+echo "Warming cache...\n";
+$cacheDir = $projectDir . '/var/cache/prod';
+if (is_dir($cacheDir)) {
+    // Clear existing cache
+    $it = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($cacheDir, RecursiveDirectoryIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST
+    );
+    foreach ($it as $f) {
+        $f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname());
+    }
+}
+passthru(PHP_BINARY . ' ' . escapeshellarg($projectDir . '/bin/console') . ' cache:warmup --env=prod --no-debug');
+echo "Cache warmed\n";
+
 $phar = new Phar($outputFile, 0, 'sort.phar');
 $phar->startBuffering();
 
@@ -49,6 +65,7 @@ $includes = [
     'src',
     'templates',
     'vendor',
+    'var/cache/prod',
     '.env',
 ];
 
