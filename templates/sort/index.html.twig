@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Photo Sorter</title>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; background: #1a1a2e; color: #e0e0e0; margin: 0; padding: 0 0 4rem; }
+    header { background: #16213e; padding: 1.2rem 2rem; display: flex; align-items: center; gap: 1rem; border-bottom: 2px solid #0f3460; position: sticky; top: 0; z-index: 100; }
+    header h1 { margin: 0; font-size: 1.4rem; color: #e94560; }
+    .rescan-form { display: flex; gap: .5rem; align-items: center; }
+    .rescan-form input { padding: .4rem .7rem; border-radius: 6px; border: 1px solid #0f3460; background: #0f3460; color: #e0e0e0; font-size: .9rem; width: 320px; }
+    button, .btn { cursor: pointer; border: none; border-radius: 6px; padding: .45rem 1rem; font-size: .9rem; font-weight: 600; transition: opacity .15s; }
+    button:hover { opacity: .85; }
+    .btn-primary   { background: #e94560; color: #fff; }
+    .btn-secondary { background: #0f3460; color: #e0e0e0; }
+    .btn-process   { background: #27ae60; color: #fff; font-size: 1rem; padding: .6rem 1.6rem; }
+    .btn-sm        { padding: .3rem .7rem; font-size: .8rem; }
+    main { max-width: 1400px; margin: 0 auto; padding: 1.5rem 2rem; }
+    .summary { background: #16213e; border-radius: 10px; padding: 1rem 1.5rem; margin-bottom: 1.5rem; display: flex; gap: 2rem; align-items: center; flex-wrap: wrap; }
+    .summary .stat { text-align: center; }
+    .summary .stat .num { font-size: 2rem; font-weight: 700; color: #e94560; }
+    .summary .stat .lbl { font-size: .8rem; color: #888; }
+    .progress-wrap { margin-bottom: 1rem; }
+    .progress-meta { display: flex; align-items: center; gap: 1rem; margin-bottom: .4rem; }
+    .progress-label { color: #888; font-size: .9rem; }
+    .progress-pct   { color: #e94560; font-weight: 700; font-size: .9rem; }
+    .progress-track { background: #0f3460; border-radius: 6px; height: 8px; overflow: hidden; }
+    .progress-bar   { background: #e94560; height: 100%; width: 0%; transition: width .3s; }
+    .legend { display: flex; gap: 1rem; align-items: center; font-size: .78rem; color: #888; margin-bottom: 1rem; flex-wrap: wrap; }
+    .legend span { display: flex; align-items: center; gap: .3rem; }
+    .dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+    .groups { display: flex; flex-direction: column; gap: 1.5rem; }
+    .group { background: #16213e; border-radius: 10px; padding: 1.2rem 1.5rem; border: 1px solid #0f3460; }
+    .group-header { display: flex; align-items: center; gap: .8rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .folder-label-wrap { display: flex; align-items: center; gap: .6rem; }
+    .folder-label { font-size: 1.1rem; font-weight: 700; color: #a8dadc; }
+    .folder-edit { display: none; gap: .4rem; align-items: center; flex: 1; }
+    .folder-edit input { flex: 1; max-width: 340px; padding: .3rem .6rem; border-radius: 6px; border: 1px solid #e94560; background: #1a1a2e; color: #e0e0e0; font-size: 1rem; }
+    .edit-trigger { color: #888; font-size: .85rem; cursor: pointer; text-decoration: underline; }
+    .edit-trigger:hover { color: #e94560; }
+    .badge-count { background: #0f3460; color: #888; border-radius: 20px; padding: .1rem .6rem; font-size: .78rem; }
+    .thumb-grid { display: flex; flex-wrap: wrap; gap: .6rem; }
+    .thumb-item { width: 120px; text-align: center; position: relative; }
+    .thumb-item img { width: 120px; height: 120px; object-fit: cover; border-radius: 6px; display: block; background: #0f3460; border: 2px solid transparent; }
+    .thumb-item.duplicate img { border-color: #e74c3c; opacity: .6; }
+    .thumb-item.renamed img   { border-color: #f39c12; }
+    .thumb-item .fname { font-size: .7rem; color: #888; margin-top: .3rem; word-break: break-all; line-height: 1.3; }
+    .thumb-item .badge { position: absolute; top: 4px; right: 4px; border-radius: 4px; padding: 1px 5px; font-size: .65rem; font-weight: 700; }
+    .badge-dup     { background: #e74c3c; color: #fff; }
+    .badge-renamed { background: #f39c12; color: #000; }
+    .show-more-row { margin-top: .8rem; display: flex; align-items: center; gap: 1rem; }
+    .show-more-row .remaining { color: #888; font-size: .85rem; }
+    .process-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #16213e; border-top: 2px solid #0f3460; padding: .8rem 2rem; display: flex; align-items: center; gap: 1rem; z-index: 200; }
+    .process-bar .warn { color: #f39c12; font-size: .9rem; }
+    .empty-state { text-align: center; padding: 4rem; color: #555; }
+    .empty-state p { font-size: 1.1rem; }
+    #toast { position: fixed; bottom: 5rem; right: 1.5rem; background: #27ae60; color: #fff; padding: .6rem 1.2rem; border-radius: 8px; font-size: .9rem; display: none; z-index: 300; }
+    @keyframes fadeout { 0%,70% { opacity:1 } 100% { opacity:0 } }
+  </style>
+</head>
+<body
+  data-controller="scanner"
+  data-scanner-dir-value="{{ dir }}"
+>
+
+<header>
+  <h1>📷 Photo Sorter</h1>
+  <form class="rescan-form" data-action="submit->scanner#scan">
+    <input type="text"
+           data-scanner-target="dirInput"
+           value="{{ dir }}"
+           placeholder="/path/to/photos">
+    <button type="submit" class="btn-primary">Scan</button>
+    <button type="button" class="btn-secondary" data-action="click->scanner#rescan">↺ Rescan</button>
+  </form>
+</header>
+
+<main>
+  <div class="summary">
+    <div class="stat"><div class="num" data-scanner-target="statGroups">0</div><div class="lbl">Target Folders</div></div>
+    <div class="stat"><div class="num" data-scanner-target="statFiles">0</div><div class="lbl">Total Images</div></div>
+    <div class="stat"><div class="num" data-scanner-target="statMoves">0</div><div class="lbl">To Move</div></div>
+    <div class="stat"><div class="num" data-scanner-target="statDups">0</div><div class="lbl">Duplicates (delete)</div></div>
+  </div>
+
+  <div class="progress-wrap" data-scanner-target="progressWrap" style="display:none;">
+    <div class="progress-meta">
+      <span class="progress-label" data-scanner-target="progressLabel"></span>
+      <span class="progress-pct"   data-scanner-target="progressPct"></span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-bar" data-scanner-target="progressBar"></div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span><span class="dot" style="background:#e74c3c;"></span>Duplicate — will be deleted</span>
+    <span><span class="dot" style="background:#f39c12;"></span>Renamed — name conflict, unique id added</span>
+    <span><span class="dot" style="background:#8e44ad;"></span>Label from EXIF</span>
+  </div>
+
+  <div class="empty-state" data-scanner-target="emptyState" style="{{ dir ? 'display:none' : '' }}">
+    <p>Enter a directory path above and click <strong>Scan</strong> to get started.</p>
+  </div>
+
+  <div class="groups" data-scanner-target="groupsContainer" id="groups-container"></div>
+
+  <div class="process-bar" data-scanner-target="processBar" style="display:none;">
+    <span class="warn">⚠️ Processing will move/delete files permanently.</span>
+    <form method="post" action="/process"
+          onsubmit="return confirm('Process all files now? This cannot be undone.')">
+      <button type="submit" class="btn-process">▶ Process All</button>
+    </form>
+  </div>
+</main>
+
+<div id="toast" data-scanner-target="toast"></div>
+
+<script src="/build/app.js" defer></script>
+</body>
+</html>

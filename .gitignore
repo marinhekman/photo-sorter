@@ -1,0 +1,46 @@
+###> symfony/framework-bundle ###
+/.env.local
+/.env.local.php
+/.env.*.local
+/config/secrets/prod/prod.decrypt.private.php
+/public/bundles/
+/var/
+/vendor/
+###< symfony/framework-bundle ###
+
+###> Project-specific ###
+# Built phar
+/sort.phar
+
+# Thumbnail cache (regenerated on demand)
+/var/thumbs/
+
+# Sort state file (runtime data, not source)
+/var/sort_state.json
+###< Project-specific ###
+
+###> npm / webpack ###
+/node_modules/
+/public/build/
+package-lock.json
+###< npm / webpack ###
+
+
+# Composer
+/composer.lock
+*.phar
+
+# IDE / editor
+/.idea/
+/.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# PHPUnit
+/phpunit.xml
+/.phpunit.result.cache
+/.phpunit.cache/
+###< PHP ###

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Photo Sorter — Done</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #1a1a2e; color: #e0e0e0; display:flex; align-items:center; justify-content:center; min-height:100vh; margin:0; }
+    .card { background: #16213e; border-radius: 14px; padding: 2.5rem 3rem; max-width: 480px; text-align: center; }
+    h1 { color: #27ae60; margin-top: 0; }
+    .stat { font-size: 1.4rem; margin: .5rem 0; }
+    .num  { font-weight: 700; color: #e94560; }
+    .errors { text-align: left; background: #1a1a2e; border-radius: 8px; padding: 1rem; margin-top: 1rem; max-height: 200px; overflow-y: auto; }
+    .errors li { color: #e74c3c; font-size: .85rem; margin: .3rem 0; }
+    a { color: #e94560; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>✅ Done!</h1>
+    <div class="stat">Moved: <span class="num">{{ result.moved }}</span></div>
+    <div class="stat">Deleted duplicates: <span class="num">{{ result.deleted }}</span></div>
+    {% if result.errors %}
+      <details>
+        <summary style="cursor:pointer;color:#f39c12;">{{ result.errors|length }} error(s)</summary>
+        <ul class="errors">
+          {% for e in result.errors %}<li>{{ e }}</li>{% endfor %}
+        </ul>
+      </details>
+    {% endif %}
+    <p style="margin-top:1.5rem;"><a href="/">← Sort another folder</a></p>
+  </div>
+</body>
+</html>

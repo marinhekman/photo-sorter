@@ -1,0 +1,23 @@
+parameters:
+    thumbs_initial:   '%env(int:THUMBS_INITIAL)%'
+    thumbs_load_more: '%env(int:THUMBS_LOAD_MORE)%'
+    thumb_size:       '%env(int:THUMB_SIZE)%'
+    server_port:      '%env(int:SERVER_PORT)%'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        bind:
+            int $thumbsInitial:   '%thumbs_initial%'
+            int $thumbsLoadMore:  '%thumbs_load_more%'
+            int $thumbSize:       '%thumb_size%'
+            int $serverPort:      '%server_port%'
+            string $projectDir:   '%kernel.project_dir%'
+
+    App\:
+        resource: '../src/*'
+        exclude:
+            - '../src/DependencyInjection/*'
+            - '../src/Entity/*'
+            - '../src/Kernel.php'
