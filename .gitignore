@@ -21,7 +21,8 @@
 
 ###> npm / webpack ###
 /node_modules/
-/public/build/  # run "npm run build" before building the phar
+/public/build/
+# run "npm run build" before building the phar
 package-lock.json
 ###< npm / webpack ###
 
