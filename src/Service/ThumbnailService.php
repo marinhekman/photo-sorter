@@ -21,29 +21,37 @@ class ThumbnailService
     }
 
     /**
-     * Returns the absolute path to a cached thumbnail, generating it if needed.
-     * Returns null on failure.
+     * Returns ['path' => string|null, 'source' => 'cache'|'exif'|'gd'|null]
      */
-    public function getThumbnailPath(string $imagePath): ?string
+    public function getThumbnailInfo(string $imagePath): array
     {
-        if (!\file_exists($imagePath)) return null;
+        if (!\file_exists($imagePath)) return ['path' => null, 'source' => null];
 
         @\mkdir($this->cacheDir, 0777, true);
 
         $cacheKey  = \md5($imagePath . \filemtime($imagePath));
         $cachePath = $this->cacheDir . DIRECTORY_SEPARATOR . $cacheKey . '.jpg';
 
-        if (\file_exists($cachePath)) return $cachePath;
+        if (\file_exists($cachePath)) {
+            return ['path' => $cachePath, 'source' => 'cache'];
+        }
 
-        // Try embedded EXIF thumbnail first (fast, no GD)
         $embedded = $this->extractEmbedded($imagePath);
         if ($embedded !== null) {
             \file_put_contents($cachePath, $embedded);
-            return $cachePath;
+            return ['path' => $cachePath, 'source' => 'exif'];
         }
 
-        // Fall back to GD for files without an embedded thumbnail
-        return $this->generateWithGd($imagePath, $cachePath);
+        $path = $this->generateWithGd($imagePath, $cachePath);
+        return ['path' => $path, 'source' => $path ? 'gd' : null];
+    }
+
+    /**
+     * Convenience wrapper — returns path only.
+     */
+    public function getThumbnailPath(string $imagePath): ?string
+    {
+        return $this->getThumbnailInfo($imagePath)['path'];
     }
 
     // -------------------------------------------------------------------------
@@ -54,15 +62,8 @@ class ThumbnailService
      */
     private function extractEmbedded(string $path): ?string
     {
-        // exif_read_data with sections gives us the THUMBNAIL binary data
-        $exif = @\exif_read_data($path, 'THUMBNAIL', true);
-        if ($exif === false) return null;
-
-        // The thumbnail is in THUMBNAIL.JPEGInterchangeFormat — but PHP provides
-        // a helper: exif_thumbnail() returns the raw bytes directly.
         $data = @\exif_thumbnail($path);
         if ($data === false || $data === '') return null;
-
         return $data;
     }
 
@@ -82,7 +83,6 @@ class ThumbnailService
         };
         if (!$srcImg) return null;
 
-        // Respect EXIF orientation
         $exif        = @\exif_read_data($src);
         $orientation = $exif['Orientation'] ?? 1;
         $srcImg      = $this->fixOrientation($srcImg, $orientation);
@@ -91,7 +91,6 @@ class ThumbnailService
         $h    = \imagesy($srcImg);
         $size = $this->thumbSize;
 
-        // Crop to square from centre
         if ($w > $h) {
             [$offsetX, $offsetY, $sq] = [(int)(($w - $h) / 2), 0, $h];
         } else {

@@ -1,3 +1,4 @@
+import './app.scss';
 import { Application } from '@hotwired/stimulus';
 import ScannerController from './controllers/scanner_controller';
 import GroupController    from './controllers/group_controller';

@@ -58,7 +58,7 @@ class ServeCommand extends Command
             }
         }
 
-        $outputRoot = realpath($outputRoot);
+        $outputRoot = \trim(\realpath($outputRoot));
         $port       = $this->serverPort;
         $url        = "http://127.0.0.1:$port/?dir=" . urlencode($sourceDir);
 

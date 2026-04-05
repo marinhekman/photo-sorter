@@ -175,7 +175,7 @@ Before a shoot, set the **Artist** field in Open Camera:
 
 All photos taken in that session will carry the label in their EXIF data. Change it before the next session. The sorter will automatically use it as the folder name suffix.
 
-The `UserComment` EXIF field is also supported as a fallback (e.g. if set via **Photo EXIF Editor** by Banana Studio). Camera-generated binary garbage in `UserComment` (common on Samsung devices) is automatically discarded.
+The `Artist` EXIF field is the only supported label source. Camera-generated content in other EXIF fields is ignored.
 
 ---
 

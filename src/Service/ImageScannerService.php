@@ -124,6 +124,14 @@ class ImageScannerService
         $this->saveState();
     }
 
+    public function removeGroups(array $keys): void
+    {
+        foreach ($keys as $key) {
+            unset($this->groups[$key]);
+        }
+        $this->saveState();
+    }
+
     public function clearState(): void
     {
         $this->groups         = [];
@@ -182,8 +190,8 @@ class ImageScannerService
         $userLabel = $this->extractUserLabel($exif);
 
         // ── Target directory ─────────────────────────────────────────────────
-        $outputRoot  = \getenv('PHOTO_SORTER_OUTPUT_ROOT') ?: $this->projectDir;
-        $outputRoot  = \rtrim($outputRoot, DIRECTORY_SEPARATOR);
+        $outputRoot = \trim(\getenv('PHOTO_SORTER_OUTPUT_ROOT') ?: $this->projectDir);
+        $outputRoot = \rtrim($outputRoot, " \t\n\r\0\x0B" . DIRECTORY_SEPARATOR);
         $parentDir   = $outputRoot . DIRECTORY_SEPARATOR . $y;
         $defaultDir  = $parentDir . DIRECTORY_SEPARATOR . $y . '.' . $m . '.' . $d;
         $defaultLabel = $y . '.' . $m . '.' . $d;
@@ -265,29 +273,19 @@ class ImageScannerService
     }
 
     /**
-     * Try to extract a user-supplied folder label from EXIF.
-     *
-     * Priority:
-     *   1. Artist      — set as a static session label in Open Camera's settings
-     *   2. COMPUTED.UserComment — PHP's decoded version of the binary UserComment
-     *                    field. Only accepted if it survives a printable-ASCII filter.
+     * Try to extract a user-supplied folder label from the EXIF Artist field.
+     * Set via Open Camera: Settings → Photo settings → Artist.
+     * Only accepted if it survives a printable-ASCII filter and is ≤ 64 chars.
      */
     private function extractUserLabel(array $exif): ?string
     {
-        $candidates = [
-            $exif['Artist'] ?? null,
-            $exif['COMPUTED']['UserComment'] ?? null,
-        ];
+        $value = $exif['Artist'] ?? null;
+        if (!$value) return null;
 
-        foreach ($candidates as $value) {
-            if (!$value) continue;
-            $clean = \preg_replace('/[^\x20-\x7E]/', '', (string)$value);
-            $clean = \trim($clean);
-            if ($clean !== '' && \strlen($clean) <= 64) {
-                return $clean;
-            }
-        }
-        return null;
+        $clean = \preg_replace('/[^\x20-\x7E]/', '', (string)$value);
+        $clean = \trim($clean);
+
+        return ($clean !== '' && \strlen($clean) <= 64) ? $clean : null;
     }
 
     // -------------------------------------------------------------------------

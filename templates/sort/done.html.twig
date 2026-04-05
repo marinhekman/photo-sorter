@@ -27,7 +27,13 @@
         </ul>
       </details>
     {% endif %}
-    <p style="margin-top:1.5rem;"><a href="/">← Sort another folder</a></p>
+    <p style="margin-top:1.5rem;">
+      {% if dir %}
+        <a href="/?dir={{ dir|url_encode }}">← Back to {{ dir }}</a>
+      {% else %}
+        <a href="/">← Sort another folder</a>
+      {% endif %}
+    </p>
   </div>
 </body>
 </html>

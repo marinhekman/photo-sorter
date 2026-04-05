@@ -1,0 +1,378 @@
+// ── Variables ─────────────────────────────────────────────────────────────────
+$bg:          #1a1a2e;
+$surface:     #16213e;
+$border:      #0f3460;
+$accent:      #e94560;
+$accent-green:#27ae60;
+$accent-gold: #f39c12;
+$accent-red:  #e74c3c;
+$text:        #e0e0e0;
+$text-muted:  #888;
+$folder-color:#a8dadc;
+
+// ── Reset ─────────────────────────────────────────────────────────────────────
+*, *::before, *::after { box-sizing: border-box; }
+
+// ── Base ──────────────────────────────────────────────────────────────────────
+body {
+  font-family: system-ui, sans-serif;
+  background: $bg;
+  color: $text;
+  margin: 0;
+  padding: 0 0 4rem;
+}
+
+// ── Header ────────────────────────────────────────────────────────────────────
+header {
+  background: $surface;
+  padding: 1.2rem 2rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 2px solid $border;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+
+  h1 {
+    margin: 0;
+    font-size: 1.4rem;
+    color: $accent;
+  }
+}
+
+.rescan-form {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+
+  input {
+    padding: .4rem .7rem;
+    border-radius: 6px;
+    border: 1px solid $border;
+    background: $border;
+    color: $text;
+    font-size: .9rem;
+    width: 320px;
+  }
+}
+
+// ── Buttons ───────────────────────────────────────────────────────────────────
+button, .btn {
+  cursor: pointer;
+  border: none;
+  border-radius: 6px;
+  padding: .45rem 1rem;
+  font-size: .9rem;
+  font-weight: 600;
+  transition: opacity .15s;
+
+  &:hover { opacity: .85; }
+  &:disabled { opacity: .4; cursor: not-allowed; }
+}
+
+.btn-primary   { background: $accent;       color: #fff; }
+.btn-secondary { background: $border;       color: $text; }
+.btn-process   { background: $accent-green; color: #fff; font-size: 1rem; padding: .6rem 1.6rem; }
+.btn-sm        { padding: .3rem .7rem; font-size: .8rem; }
+
+// ── Main layout ───────────────────────────────────────────────────────────────
+main {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 1.5rem 2rem;
+}
+
+// ── Summary bar ───────────────────────────────────────────────────────────────
+.summary {
+  background: $surface;
+  border-radius: 10px;
+  padding: 1rem 1.5rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  gap: 2rem;
+  align-items: center;
+  flex-wrap: wrap;
+
+  .stat {
+    text-align: center;
+
+    .num {
+      font-size: 2rem;
+      font-weight: 700;
+      color: $accent;
+    }
+    .lbl {
+      font-size: .8rem;
+      color: $text-muted;
+    }
+  }
+}
+
+// ── Progress ──────────────────────────────────────────────────────────────────
+.progress-wrap  { margin-bottom: 1rem; }
+.progress-meta  { display: flex; align-items: center; gap: 1rem; margin-bottom: .4rem; }
+.progress-label { color: $text-muted; font-size: .9rem; }
+.progress-pct   { color: $accent; font-weight: 700; font-size: .9rem; }
+.progress-track { background: $border; border-radius: 6px; height: 8px; overflow: hidden; }
+.progress-bar   { background: $accent; height: 100%; width: 0%; transition: width .3s; }
+
+// ── Legend ────────────────────────────────────────────────────────────────────
+.legend {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  font-size: .78rem;
+  color: $text-muted;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+
+  span {
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+  }
+
+  i { font-size: .85rem; }
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+// ── Groups ────────────────────────────────────────────────────────────────────
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.group {
+  background: $surface;
+  border-radius: 10px;
+  padding: 1.2rem 1.5rem;
+  border: 2px solid $border;
+  transition: border-color .15s;
+
+  &.selected { border-color: $accent; }
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+.group-checkbox {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  accent-color: $accent;
+  flex-shrink: 0;
+}
+
+.exif-label-icon {
+  color: #8e44ad;
+  font-size: .9rem;
+}
+
+.folder-label-wrap {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+
+.folder-label {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: $folder-color;
+}
+
+.folder-edit {
+  display: none;
+  gap: .4rem;
+  align-items: center;
+  flex: 1;
+
+  input {
+    flex: 1;
+    max-width: 340px;
+    padding: .3rem .6rem;
+    border-radius: 6px;
+    border: 1px solid $accent;
+    background: $bg;
+    color: $text;
+    font-size: 1rem;
+  }
+}
+
+.edit-trigger {
+  color: $text-muted;
+  font-size: .85rem;
+  cursor: pointer;
+  text-decoration: underline;
+
+  &:hover { color: $accent; }
+}
+
+.badge-count {
+  background: $border;
+  color: $text-muted;
+  border-radius: 20px;
+  padding: .1rem .6rem;
+  font-size: .78rem;
+}
+
+// ── Thumbnails ────────────────────────────────────────────────────────────────
+.thumb-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+}
+
+.thumb-item {
+  width: 120px;
+  text-align: center;
+  position: relative;
+
+  img {
+    width: 120px;
+    height: 120px;
+    object-fit: cover;
+    border-radius: 6px;
+    display: block;
+    background: $border;
+    border: 2px solid transparent;
+  }
+
+  &.duplicate {
+    img { border-color: $accent-red; opacity: .5; }
+    .thumb-overlay { background: rgba($accent-red, .7); }
+  }
+  &.renamed {
+    img { border-color: $accent-gold; }
+    .thumb-overlay { background: rgba($accent-gold, .7); }
+  }
+
+  .fname {
+    font-size: .7rem;
+    color: $text-muted;
+    margin-top: .3rem;
+    word-break: break-all;
+    line-height: 1.3;
+  }
+
+  // Icon overlays
+  .thumb-overlays {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    align-items: flex-end;
+  }
+
+  .thumb-overlay {
+    border-radius: 4px;
+    padding: 2px 5px;
+    font-size: .72rem;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    line-height: 1;
+    white-space: nowrap;
+
+    &.overlay-duplicate { background: rgba($accent-red,  .85); }
+    &.overlay-renamed   { background: rgba($accent-gold, .85); color: #000; }
+    &.overlay-exif      { background: rgba(#8e44ad,      .75); }
+    &.overlay-gd        { background: rgba($border,      .85); }
+
+  }
+
+  .badge {
+    position: absolute;
+    top: 4px; right: 4px;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: .65rem;
+    font-weight: 700;
+  }
+}
+
+.badge-dup     { background: $accent-red;  color: #fff; }
+.badge-renamed { background: $accent-gold; color: #000; }
+
+// ── Show more ─────────────────────────────────────────────────────────────────
+.show-more-row {
+  margin-top: .8rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+
+  .remaining { color: $text-muted; font-size: .85rem; }
+}
+
+// ── Process bar ───────────────────────────────────────────────────────────────
+.process-bar {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: $surface;
+  border-top: 2px solid $border;
+  padding: .8rem 2rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  z-index: 200;
+
+  .warn { color: $accent-gold; font-size: .9rem; }
+}
+
+.select-all-wrap {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  color: $text;
+  font-size: .9rem;
+  cursor: pointer;
+
+  input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: $accent;
+    cursor: pointer;
+  }
+}
+
+// ── Empty state ───────────────────────────────────────────────────────────────
+.empty-state {
+  text-align: center;
+  padding: 4rem;
+  color: #555;
+
+  p { font-size: 1.1rem; }
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+#toast {
+  position: fixed;
+  bottom: 5rem; right: 1.5rem;
+  background: $accent-green;
+  color: #fff;
+  padding: .6rem 1.2rem;
+  border-radius: 8px;
+  font-size: .9rem;
+  display: none;
+  z-index: 300;
+}
+
+@keyframes fadeout {
+  0%, 70% { opacity: 1; }
+  100%     { opacity: 0; }
+}

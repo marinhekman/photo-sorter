@@ -1,9 +1,10 @@
 import { Controller } from '@hotwired/stimulus';
+import { buildThumb }  from '../thumb_helper.js';
 
 export default class extends Controller {
   static targets = [
     'dirInput', 'progressWrap', 'progressBar', 'progressLabel', 'progressPct',
-    'groupsContainer', 'emptyState', 'processBar', 'toast',
+    'groupsContainer', 'emptyState', 'processBar', 'processBtn', 'selectedCount', 'toast',
     'statGroups', 'statFiles', 'statMoves', 'statDups',
   ];
   static values = { dir: String };
@@ -172,9 +173,12 @@ export default class extends Controller {
 
     div.innerHTML = `
       <div class="group-header">
+        <input type="checkbox" class="group-checkbox" data-key="${this._esc(group.key)}"
+               data-action="change->scanner#toggleGroup">
         <div class="folder-label-wrap" data-group-target="labelWrap">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="#a8dadc"><path d="M10 4H2v16h20V6H12l-2-2z"/></svg>
           <span class="folder-label" data-group-target="label">${this._esc(group.label)}</span>
+          ${group.hasExifLabel ? '<i class="fa-solid fa-tag exif-label-icon" title="Folder name from EXIF Artist field"></i>' : ''}
           <span class="edit-trigger btn-sm" data-action="click->group#startEdit">✏ rename</span>
         </div>
         <div class="folder-edit" data-group-target="editWrap" style="display:none;">
@@ -204,39 +208,7 @@ export default class extends Controller {
     return row;
   }
 
-  _buildThumb(f) {
-    const div       = document.createElement('div');
-    div.className   = 'thumb-item' +
-      (f.isDuplicate ? ' duplicate' : '') +
-      (f.isRenamed   ? ' renamed'   : '');
-    div.dataset.path = f.path;
-
-    const img   = document.createElement('img');
-    img.src     = f.thumbUrl;
-    img.alt     = f.basename;
-    img.loading = 'lazy';
-    img.width   = 120;
-    img.height  = 120;
-
-    const fname       = document.createElement('div');
-    fname.className   = 'fname';
-    fname.textContent = f.isDuplicate
-      ? `🗑 ${f.basename}`
-      : (f.isRenamed ? `${f.basename} → ${f.targetFile}` : f.basename);
-
-    if (f.isDuplicate) {
-      const b = document.createElement('span');
-      b.className = 'badge badge-dup'; b.textContent = 'DUP';
-      div.appendChild(b);
-    } else if (f.isRenamed) {
-      const b = document.createElement('span');
-      b.className = 'badge badge-renamed'; b.textContent = 'RENAME';
-      div.appendChild(b);
-    }
-    div.appendChild(img);
-    div.appendChild(fname);
-    return div;
-  }
+  _buildThumb(f) { return buildThumb(f); }
 
   _updateStats() {
     let groups = 0, files = 0, moves = 0, dups = 0;
@@ -250,6 +222,54 @@ export default class extends Controller {
     this.statFilesTarget.textContent  = files;
     this.statMovesTarget.textContent  = moves;
     this.statDupsTarget.textContent   = dups;
+  }
+
+  toggleSelectAll(e) {
+    const checked = e.target.checked;
+    this.groupsContainerTarget.querySelectorAll('.group-checkbox').forEach(cb => {
+      cb.checked = checked;
+      cb.closest('.group').classList.toggle('selected', checked);
+    });
+    this._updateSelection();
+  }
+
+  async processSelected() {
+    const keys = [...this.groupsContainerTarget.querySelectorAll('.group-checkbox:checked')]
+      .map(cb => cb.dataset.key);
+
+    if (keys.length === 0) return;
+
+    const sourceDir = this.dirInputTarget.value.trim();
+    const noun = keys.length === 1 ? 'folder' : 'folders';
+    if (!confirm(`Process ${keys.length} selected ${noun}? This cannot be undone.`)) return;
+
+    try {
+      const res = await fetch('/process', {
+        method:  'POST',
+        headers: {'Content-Type': 'application/json'},
+        body:    JSON.stringify({keys, dir: sourceDir}),
+      }).then(r => r.text());
+
+      // Server returns rendered HTML for the done page — navigate to it
+      document.open();
+      document.write(res);
+      document.close();
+    } catch (err) {
+      this.showToast('❌ Error: ' + err.message);
+    }
+  }
+
+  _updateSelection() {
+    const checked = this.groupsContainerTarget.querySelectorAll('.group-checkbox:checked').length;
+    this.selectedCountTarget.textContent = checked;
+    this.processBtnTarget.disabled = checked === 0;
+  }
+
+  toggleGroup(e) {
+    const cb    = e.target;
+    const group = cb.closest('.group');
+    group.classList.toggle('selected', cb.checked);
+    this._updateSelection();
   }
 
   showToast(msg) {

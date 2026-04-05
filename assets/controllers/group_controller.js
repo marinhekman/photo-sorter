@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
+import { buildThumb }  from '../thumb_helper.js';
 
 /**
  * Handles per-group interactions:
@@ -71,39 +72,7 @@ export default class extends Controller {
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
-  _buildThumb(f) {
-    const div       = document.createElement('div');
-    div.className   = 'thumb-item' +
-      (f.isDuplicate ? ' duplicate' : '') +
-      (f.isRenamed   ? ' renamed'   : '');
-    div.dataset.path = f.path;
-
-    const img   = document.createElement('img');
-    img.src     = f.thumbUrl;
-    img.alt     = f.basename;
-    img.loading = 'lazy';
-    img.width   = 120;
-    img.height  = 120;
-
-    const fname       = document.createElement('div');
-    fname.className   = 'fname';
-    fname.textContent = f.isDuplicate
-      ? `🗑 ${f.basename}`
-      : (f.isRenamed ? `${f.basename} → ${f.targetFile}` : f.basename);
-
-    if (f.isDuplicate) {
-      const b = document.createElement('span');
-      b.className = 'badge badge-dup'; b.textContent = 'DUP';
-      div.appendChild(b);
-    } else if (f.isRenamed) {
-      const b = document.createElement('span');
-      b.className = 'badge badge-renamed'; b.textContent = 'RENAME';
-      div.appendChild(b);
-    }
-    div.appendChild(img);
-    div.appendChild(fname);
-    return div;
-  }
+  _buildThumb(f) { return buildThumb(f); }
 
   _toast(msg) {
     // Dispatch up to the scanner controller which owns the toast element

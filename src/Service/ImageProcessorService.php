@@ -2,10 +2,6 @@
 
 namespace App\Service;
 
-/**
- * Executes the actual file moves / deletions based on the scanned state
- * and any label overrides the user has configured.
- */
 class ImageProcessorService
 {
     public function __construct(
@@ -13,38 +9,60 @@ class ImageProcessorService
     ) {}
 
     /**
-     * Process all groups.
+     * Process only the groups whose keys are in $selectedKeys.
      * Returns ['moved' => int, 'deleted' => int, 'errors' => string[]]
      */
-    public function processAll(): array
+    public function processSelected(array $selectedKeys): array
     {
         $result = ['moved' => 0, 'deleted' => 0, 'errors' => []];
 
-        foreach ($this->scanner->getGroups() as $groupKey => $group) {
-            if ($groupKey === '__sourceDir') continue;
-            $this->processGroup($group, $result);
+        if (empty($selectedKeys)) {
+            $result['errors'][] = 'No groups selected.';
+            return $result;
         }
 
+        $groups = $this->scanner->getGroups();
+
+        foreach ($selectedKeys as $key) {
+            if (!isset($groups[$key])) {
+                $result['errors'][] = "Group not found: $key";
+                continue;
+            }
+            $this->processGroup($groups[$key], $result);
+        }
+
+        // Only clear state for the processed groups, not the entire scan
+        $this->scanner->removeGroups($selectedKeys);
+
+        return $result;
+    }
+
+    /**
+     * Process all groups (used internally, kept for completeness).
+     */
+    public function processAll(): array
+    {
+        $keys   = \array_keys($this->scanner->getGroups());
+        $result = $this->processSelected($keys);
         $this->scanner->clearState();
         return $result;
     }
 
     private function processGroup(array $group, array &$result): void
     {
-        // Apply user label override to target directory
-        $baseDir   = dirname($group['targetDir']);
+        $baseDir   = \dirname($group['targetDir']);
         $targetDir = $baseDir . DIRECTORY_SEPARATOR . $group['label'];
 
         foreach ($group['files'] as $file) {
             $src = $file['path'];
 
-            if (!file_exists($src)) {
+            if (!\file_exists($src)) {
                 $result['errors'][] = "$src: source file missing";
                 continue;
             }
 
             if ($file['isDuplicate']) {
-                if (@unlink($src)) {
+                if (@\unlink($src)) {
                     $result['deleted']++;
                 } else {
                     $result['errors'][] = "$src: could not delete duplicate";
@@ -52,12 +70,10 @@ class ImageProcessorService
                 continue;
             }
 
-            // Rebuild target path under potentially-renamed targetDir
-            $targetFile = $targetDir . DIRECTORY_SEPARATOR . basename($file['targetFile']);
+            $targetFile = $targetDir . DIRECTORY_SEPARATOR . \basename($file['targetFile']);
+            @\mkdir($targetDir, 0777, true);
 
-            @mkdir($targetDir, 0777, true);
-
-            if (@rename($src, $targetFile)) {
+            if (@\rename($src, $targetFile)) {
                 $result['moved']++;
             } else {
                 $result['errors'][] = "$src: could not move to $targetFile";

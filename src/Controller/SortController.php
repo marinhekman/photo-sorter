@@ -36,10 +36,16 @@ class SortController extends AbstractController
     }
 
     #[Route('/process', name: 'sort_process', methods: ['POST'])]
-    public function process(): Response
+    public function process(Request $request): Response
     {
-        $result = $this->processor->processAll();
-        return $this->render('sort/done.html.twig', ['result' => $result]);
+        $data         = \json_decode($request->getContent(), true) ?? [];
+        $selectedKeys = $data['keys'] ?? [];
+        $dir          = $data['dir']  ?? '';
+        $result       = $this->processor->processSelected($selectedKeys);
+        return $this->render('sort/done.html.twig', [
+            'result' => $result,
+            'dir'    => $dir,
+        ]);
     }
 
     #[Route('/favicon.ico', name: 'favicon')]

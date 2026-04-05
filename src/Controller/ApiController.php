@@ -136,14 +136,7 @@ class ApiController extends AbstractController
         $slice = \array_slice($group['files'], $offset, $this->thumbsLoadMore);
         $total = \count($group['files']);
 
-        $items = \array_map(fn($f) => [
-            'path'        => $f['path'],
-            'basename'    => $f['basename'],
-            'targetFile'  => \basename($f['targetFile']),
-            'isDuplicate' => $f['isDuplicate'],
-            'isRenamed'   => $f['isRenamed'],
-            'thumbUrl'    => '/api/thumb?path=' . \urlencode($f['path']),
-        ], $slice);
+        $items = \array_map(fn($f) => $this->shapeFile($f), $slice);
 
         return $this->json([
             'ok'      => true,
@@ -156,23 +149,38 @@ class ApiController extends AbstractController
 
     // -------------------------------------------------------------------------
 
+    private function shapeFile(array $f): array
+    {
+        $info = $this->thumbnails->getThumbnailInfo($f['path']);
+        return [
+            'path'        => $f['path'],
+            'basename'    => $f['basename'],
+            'targetFile'  => \basename($f['targetFile']),
+            'isDuplicate' => $f['isDuplicate'],
+            'isRenamed'   => $f['isRenamed'],
+            'thumbUrl'    => '/api/thumb?path=' . \urlencode($f['path']),
+            'thumbSource' => $info['source'],
+        ];
+    }
+
     private function shapeGroup(array $group): array
     {
         $files = \array_slice($group['files'], 0, $this->thumbsInitial);
+
+        // True if any file in the group has a user-supplied EXIF Artist label
+        $hasExifLabel = !empty(\array_filter(
+            $group['files'],
+            fn($f) => !empty($f['makerNote'])
+        ));
+
         return [
-            'key'        => $group['key'],
-            'label'      => $group['label'],
-            'totalFiles' => \count($group['files']),
-            'files'      => \array_map(fn($f) => [
-                'path'        => $f['path'],
-                'basename'    => $f['basename'],
-                'targetFile'  => \basename($f['targetFile']),
-                'isDuplicate' => $f['isDuplicate'],
-                'isRenamed'   => $f['isRenamed'],
-                'thumbUrl'    => '/api/thumb?path=' . \urlencode($f['path']),
-            ], $files),
-            'hasMore'     => \count($group['files']) > $this->thumbsInitial,
-            'hiddenCount' => \max(0, \count($group['files']) - $this->thumbsInitial),
+            'key'          => $group['key'],
+            'label'        => $group['label'],
+            'hasExifLabel' => $hasExifLabel,
+            'totalFiles'   => \count($group['files']),
+            'files'        => \array_map(fn($f) => $this->shapeFile($f), $files),
+            'hasMore'      => \count($group['files']) > $this->thumbsInitial,
+            'hiddenCount'  => \max(0, \count($group['files']) - $this->thumbsInitial),
         ];
     }
 
