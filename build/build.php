@@ -86,7 +86,6 @@ $tmpDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'photo-sorter';
 @mkdir($tmpDir . '/var/cache/prod', 0777, true);
 @mkdir($tmpDir . '/var/log',        0777, true);
 @mkdir($tmpDir . '/var/thumbs',     0777, true);
-define('PHOTO_SORTER_VAR', $tmpDir . '/var');
 putenv('APP_VAR_DIR=' . $tmpDir . '/var');
 
 /**
