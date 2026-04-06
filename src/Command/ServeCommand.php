@@ -45,10 +45,8 @@ class ServeCommand extends Command
 
         // Resolve output root:
         //   1. --output option if provided
-        //   2. directory containing sort.phar (when running as phar)
-        //   3. current working directory (during development)
-        $pharPath   = \Phar::running(false);
-        $defaultOut = $pharPath ? \dirname($pharPath) : $this->normalizePath(\getcwd());
+        //   2. current working directory
+        $defaultOut = $this->normalizePath(\getcwd());
         $outputRoot = $this->normalizePath($input->getOption('output') ?? $defaultOut);
 
         if (!is_dir($outputRoot)) {
@@ -72,25 +70,14 @@ class ServeCommand extends Command
 
         $this->openBrowser($url);
 
-        // Resolve public dir — when running as a phar, PHP's built-in server
-        // needs a real filesystem path, so we extract public/ to a temp dir.
-        $publicDir = $pharPath
-            ? $this->extractPublicDir($pharPath)
-            : $this->projectDir . '/public';
-
-        if (!$publicDir) {
-            $io->error('Could not prepare public directory.');
-            return Command::FAILURE;
-        }
-
-        $router = $publicDir . '/router.php';
+        $router    = $this->projectDir . '/public/router.php';
+        $publicDir = $this->projectDir . '/public';
 
         if (PHP_OS_FAMILY === 'Windows') {
             putenv('PHOTO_SORTER_OUTPUT_ROOT=' . $outputRoot);
             $cmd = sprintf(
-                'SET "PHOTO_SORTER_OUTPUT_ROOT=%s" && SET "PHAR_PATH=%s" && %s -S 127.0.0.1:%d -t %s %s',
+                'SET "PHOTO_SORTER_OUTPUT_ROOT=%s" && %s -S 127.0.0.1:%d -t %s %s',
                 $outputRoot,
-                $pharPath ?: '',
                 PHP_BINARY,
                 $port,
                 escapeshellarg($publicDir),
@@ -98,9 +85,8 @@ class ServeCommand extends Command
             );
         } else {
             $cmd = sprintf(
-                'PHOTO_SORTER_OUTPUT_ROOT=%s PHAR_PATH=%s %s -S 127.0.0.1:%d -t %s %s',
+                'PHOTO_SORTER_OUTPUT_ROOT=%s %s -S 127.0.0.1:%d -t %s %s',
                 escapeshellarg($outputRoot),
-                escapeshellarg($pharPath ?: ''),
                 PHP_BINARY,
                 $port,
                 escapeshellarg($publicDir),
@@ -111,53 +97,6 @@ class ServeCommand extends Command
         passthru($cmd);
 
         return Command::SUCCESS;
-    }
-
-    /**
-     * Extract public/ from the phar to a temp directory.
-     * Uses a stamp file to avoid re-extracting on every run.
-     */
-    private function extractPublicDir(string $pharPath): ?string
-    {
-        $tmpDir    = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'photo-sorter';
-        $tmpPublic = $tmpDir . DIRECTORY_SEPARATOR . 'public';
-        $stampFile = $tmpDir . DIRECTORY_SEPARATOR . '.phar_mtime';
-
-        $pharMtime = (int) filemtime($pharPath);
-
-        // Reuse existing extraction if phar hasn't changed
-        if (is_dir($tmpPublic)
-            && file_exists($stampFile)
-            && (int) file_get_contents($stampFile) === $pharMtime
-        ) {
-            return $tmpPublic;
-        }
-
-        // Extract public/ from the phar
-        try {
-            $phar = new \Phar($pharPath);
-            foreach (new \RecursiveIteratorIterator($phar) as $file) {
-                /** @var \PharFileInfo $file */
-                $rel = ltrim(
-                    str_replace(
-                        'phar://' . str_replace('\\', '/', $pharPath) . '/',
-                        '',
-                        str_replace('\\', '/', $file->getPathname())
-                    ),
-                    '/'
-                );
-                if (!str_starts_with($rel, 'public/')) continue;
-
-                $dest = $tmpPublic . DIRECTORY_SEPARATOR . substr($rel, 7);
-                @mkdir(dirname($dest), 0777, true);
-                file_put_contents($dest, file_get_contents($file->getPathname()));
-            }
-        } catch (\Exception $e) {
-            return null;
-        }
-
-        file_put_contents($stampFile, (string) $pharMtime);
-        return $tmpPublic;
     }
 
     private function openBrowser(string $url): void

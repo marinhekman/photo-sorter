@@ -1,42 +1,5 @@
-sort_index:
-    path:       /
-    controller: App\Controller\SortController::index
-
-sort_process:
-    path:       /process
-    controller: App\Controller\SortController::process
-    methods:    POST
-
-favicon:
-    path:       /favicon.ico
-    controller: App\Controller\SortController::favicon
-
-api_scan_init:
-    path:       /api/scan/init
-    controller: App\Controller\ApiController::scanInit
-    methods:    POST
-
-api_scan_batch:
-    path:       /api/scan/batch
-    controller: App\Controller\ApiController::scanBatch
-    methods:    POST
-
-api_rename:
-    path:       /api/rename
-    controller: App\Controller\ApiController::rename
-    methods:    POST
-
-api_thumb:
-    path:       /api/thumb
-    controller: App\Controller\ApiController::thumb
-    methods:    GET
-
-api_more:
-    path:       /api/more
-    controller: App\Controller\ApiController::more
-    methods:    GET
-
-api_video:
-    path:       /api/video
-    controller: App\Controller\ApiController::video
-    methods:    GET
+controllers:
+    resource:
+        path:      ../src/Controller/
+        namespace: App\Controller
+    type: attribute

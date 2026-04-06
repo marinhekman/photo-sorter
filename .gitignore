@@ -9,9 +9,6 @@
 ###< symfony/framework-bundle ###
 
 ###> Project-specific ###
-# Built phar
-/sort.phar
-
 # Thumbnail cache (regenerated on demand)
 /var/thumbs/
 
@@ -22,14 +19,12 @@
 ###> npm / webpack ###
 /node_modules/
 /public/build/
-# run "npm run build" before building the phar
 package-lock.json
 ###< npm / webpack ###
 
-
+###> PHP ###
 # Composer
 /composer.lock
-*.phar
 
 # IDE / editor
 /.idea/
