@@ -23,8 +23,6 @@ package-lock.json
 ###< npm / webpack ###
 
 ###> PHP ###
-# Composer
-/composer.lock
 
 # IDE / editor
 /.idea/
