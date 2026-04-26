@@ -76,7 +76,7 @@ class ServeCommand extends Command
         if (PHP_OS_FAMILY === 'Windows') {
             putenv('PHOTO_SORTER_OUTPUT_ROOT=' . $outputRoot);
             $cmd = sprintf(
-                'SET "PHOTO_SORTER_OUTPUT_ROOT=%s" && %s -S 127.0.0.1:%d -t %s %s',
+                'SET "PHOTO_SORTER_OUTPUT_ROOT=%s" && %s -S 0.0.0.0:%d -t %s %s',
                 $outputRoot,
                 PHP_BINARY,
                 $port,
@@ -85,7 +85,7 @@ class ServeCommand extends Command
             );
         } else {
             $cmd = sprintf(
-                'PHOTO_SORTER_OUTPUT_ROOT=%s %s -S 127.0.0.1:%d -t %s %s',
+                'PHOTO_SORTER_OUTPUT_ROOT=%s %s -S 0.0.0.0:%d -t %s %s',
                 escapeshellarg($outputRoot),
                 PHP_BINARY,
                 $port,
@@ -97,6 +97,16 @@ class ServeCommand extends Command
         passthru($cmd);
 
         return Command::SUCCESS;
+    }
+
+    private function getNetworkIp(): ?string
+    {
+        if (PHP_OS_FAMILY === 'Windows') {
+            $output = shell_exec('powershell -command "(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -ne \'127.0.0.1\' } | Select-Object -First 1).IPAddress"');
+            return $output ? trim($output) : null;
+        }
+        $output = shell_exec("hostname -I 2>/dev/null | awk '{print $1}'");
+        return $output ? trim($output) : null;
     }
 
     private function openBrowser(string $url): void
