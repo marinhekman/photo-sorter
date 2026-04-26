@@ -99,6 +99,19 @@ export default class extends Controller {
       return;
     }
 
+    // Cached scan — all groups returned immediately
+    if (initRes.cached) {
+      for (const group of Object.values(initRes.groups)) {
+        this._upsertGroup(group);
+      }
+      this._setProgress(100, `Loaded from cache — ${initRes.total} files.`);
+      setTimeout(() => this.progressWrapTarget.style.display = 'none', 1500);
+      if (this.groupsContainerTarget.querySelectorAll('.group').length > 0) {
+        this.processBarTarget.style.display = 'flex';
+      }
+      return;
+    }
+
     const total = initRes.total;
     if (total === 0) {
       this._setProgress(100, 'No supported images found.');
