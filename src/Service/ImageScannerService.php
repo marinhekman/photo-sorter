@@ -55,15 +55,27 @@ class ImageScannerService
         return \count($this->pendingFiles);
     }
 
+    /**
+     * Resume an incomplete scan, or reuse a completed scan for the same directory.
+     * Only a forced rescan (via the ↺ Rescan button) bypasses this.
+     */
     private function canResume(string $sourceDir): bool
     {
-        if (\count($this->pendingFiles) === 0) return false;
+        if (!\file_exists($this->stateFile)) return false;
 
-        $data = \file_exists($this->stateFile)
-            ? \json_decode(\file_get_contents($this->stateFile), true)
-            : [];
+        $data = \json_decode(\file_get_contents($this->stateFile), true);
 
-        return ($data['sourceDir'] ?? '') === $sourceDir;
+        if (($data['sourceDir'] ?? '') !== $sourceDir) return false;
+
+        // Resume incomplete scan
+        if (\count($this->pendingFiles) > 0) return true;
+
+        // Reuse completed scan if groups are non-empty
+        $realGroups = \array_filter(
+            \array_keys($this->groups),
+            fn($k) => $k !== '__sourceDir'
+        );
+        return \count($realGroups) > 0;
     }
 
     public function processBatch(int $batchSize = 20): array
