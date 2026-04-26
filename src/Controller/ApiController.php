@@ -27,7 +27,7 @@ class ApiController extends AbstractController
      * Force a fresh scan, ignoring any cached state.
      * POST /api/scan/init  { dir, force: true }
      */
-    #[Route('/scan/init', name: 'api_scan_init', methods: ['POST'])]
+None    #[Route('/scan/init', name: 'api_scan_init', methods: ['POST'])]
     public function scanInit(Request $request): JsonResponse
     {
         $data  = \json_decode($request->getContent(), true);
