@@ -23,6 +23,34 @@ class ImageProcessorService
 
         $groups = $this->scanner->getGroups();
 
+        // Build a cross-group registry of target filenames to detect collisions
+        // between groups that share the same target directory (e.g. both renamed to "Holiday")
+        $targetRegistry = []; // targetFile => source path
+
+        foreach ($selectedKeys as $key) {
+            if (!isset($groups[$key])) continue;
+            $group     = $groups[$key];
+            $baseDir   = \dirname($group['targetDir']);
+            $targetDir = $baseDir . DIRECTORY_SEPARATOR . $group['label'];
+
+            foreach ($group['files'] as &$file) {
+                if ($file['isDuplicate']) continue;
+                $targetFile = $targetDir . DIRECTORY_SEPARATOR . \basename($file['targetFile']);
+
+                if (isset($targetRegistry[$targetFile])) {
+                    // Collision with another group — rename
+                    $pathInfo   = \pathinfo($targetFile);
+                    $uid        = \substr(\md5($file['path'] . \microtime()), 0, 8);
+                    $targetFile = $pathInfo['dirname'] . DIRECTORY_SEPARATOR
+                        . $pathInfo['filename'] . '-' . $uid
+                        . (empty($pathInfo['extension']) ? '' : '.' . $pathInfo['extension']);
+                    $file['targetFile'] = $targetFile;
+                }
+                $targetRegistry[$targetFile] = $file['path'];
+            }
+            unset($file);
+        }
+
         foreach ($selectedKeys as $key) {
             if (!isset($groups[$key])) {
                 $result['errors'][] = "Group not found: $key";
@@ -31,9 +59,7 @@ class ImageProcessorService
             $this->processGroup($groups[$key], $result);
         }
 
-        // Only clear state for the processed groups, not the entire scan
         $this->scanner->removeGroups($selectedKeys);
-
         return $result;
     }
 
