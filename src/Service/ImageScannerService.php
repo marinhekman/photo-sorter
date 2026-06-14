@@ -55,15 +55,27 @@ class ImageScannerService
         return \count($this->pendingFiles);
     }
 
+    /**
+     * Resume an incomplete scan, or reuse a completed scan for the same directory.
+     * Only a forced rescan (via the ↺ Rescan button) bypasses this.
+     */
     private function canResume(string $sourceDir): bool
     {
-        if (\count($this->pendingFiles) === 0) return false;
+        if (!\file_exists($this->stateFile)) return false;
 
-        $data = \file_exists($this->stateFile)
-            ? \json_decode(\file_get_contents($this->stateFile), true)
-            : [];
+        $data = \json_decode(\file_get_contents($this->stateFile), true);
 
-        return ($data['sourceDir'] ?? '') === $sourceDir;
+        if (($data['sourceDir'] ?? '') !== $sourceDir) return false;
+
+        // Resume incomplete scan
+        if (\count($this->pendingFiles) > 0) return true;
+
+        // Reuse completed scan if groups are non-empty
+        $realGroups = \array_filter(
+            \array_keys($this->groups),
+            fn($k) => $k !== '__sourceDir'
+        );
+        return \count($realGroups) > 0;
     }
 
     public function processBatch(int $batchSize = 20): array
@@ -144,6 +156,19 @@ class ImageScannerService
     // Scanning internals
     // -------------------------------------------------------------------------
 
+    /** Directories to skip during scanning */
+    private const EXCLUDED_DIRS = [
+        '@eaDir',        // Synology NAS extended attributes
+        '@Recycle',      // Synology recycle bin
+        '#recycle',      // Synology recycle bin (alt)
+        '.@__thumb',     // Synology thumbnails
+        '__MACOSX',      // macOS archive metadata
+        '.Spotlight-V100', // macOS Spotlight index
+        '.Trashes',      // macOS trash
+        'System Volume Information', // Windows system
+        '$RECYCLE.BIN',  // Windows recycle bin
+    ];
+
     private function collectFiles(string $dir): void
     {
         $entries = @\scandir($dir);
@@ -151,6 +176,10 @@ class ImageScannerService
 
         foreach ($entries as $entry) {
             if ($entry === '.' || $entry === '..') continue;
+
+            // Skip hidden directories (starting with .) and known system dirs
+            if ($entry[0] === '.' || \in_array($entry, self::EXCLUDED_DIRS, true)) continue;
+
             $path = $dir . DIRECTORY_SEPARATOR . $entry;
             if (\is_dir($path)) {
                 $this->collectFiles($path);
