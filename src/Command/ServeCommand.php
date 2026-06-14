@@ -60,6 +60,13 @@ class ServeCommand extends Command
         $port       = $this->serverPort;
         $url        = "http://127.0.0.1:$port/?dir=" . urlencode($sourceDir);
 
+        // Store source dir in a temp file so any browser connecting gets it
+        $configFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'photo-sorter-config.json';
+        \file_put_contents($configFile, \json_encode([
+            'sourceDir' => $sourceDir,
+            'outputRoot' => $outputRoot,
+        ]));
+
         $io->title('Photo Sorter');
         $io->text("Source directory : <info>$sourceDir</info>");
         $io->text("Output root      : <info>$outputRoot</info>");
@@ -76,8 +83,9 @@ class ServeCommand extends Command
         if (PHP_OS_FAMILY === 'Windows') {
             putenv('PHOTO_SORTER_OUTPUT_ROOT=' . $outputRoot);
             $cmd = sprintf(
-                'SET "PHOTO_SORTER_OUTPUT_ROOT=%s" && %s -S 0.0.0.0:%d -t %s %s',
+                'SET "PHOTO_SORTER_OUTPUT_ROOT=%s" && SET "PHOTO_SORTER_CONFIG=%s" && %s -S 0.0.0.0:%d -t %s %s',
                 $outputRoot,
+                $configFile,
                 PHP_BINARY,
                 $port,
                 escapeshellarg($publicDir),
@@ -85,8 +93,9 @@ class ServeCommand extends Command
             );
         } else {
             $cmd = sprintf(
-                'PHOTO_SORTER_OUTPUT_ROOT=%s %s -S 0.0.0.0:%d -t %s %s',
+                'PHOTO_SORTER_OUTPUT_ROOT=%s PHOTO_SORTER_CONFIG=%s %s -S 0.0.0.0:%d -t %s %s',
                 escapeshellarg($outputRoot),
+                escapeshellarg($configFile),
                 PHP_BINARY,
                 $port,
                 escapeshellarg($publicDir),

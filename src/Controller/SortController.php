@@ -18,15 +18,20 @@ class SortController extends AbstractController
         private readonly int $thumbsLoadMore,
     ) {}
 
-    /**
-     * Renders the page shell immediately — no scanning here.
-     * Scanning is triggered by JS after the page loads.
-     */
     #[Route('/', name: 'sort_index')]
     public function index(Request $request): Response
     {
-        // Normalize the dir param (handles Git Bash /d/Temp/... style paths on Windows)
         $dir = $this->normalizePath($request->query->get('dir', ''));
+
+        // Fall back to the source dir configured at server startup
+        // so any browser connecting via network IP gets it automatically
+        if (!$dir) {
+            $configFile = \getenv('PHOTO_SORTER_CONFIG');
+            if ($configFile && \file_exists($configFile)) {
+                $config = \json_decode(\file_get_contents($configFile), true);
+                $dir    = $config['sourceDir'] ?? '';
+            }
+        }
 
         return $this->render('sort/index.html.twig', [
             'dir'            => $dir,
