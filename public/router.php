@@ -15,4 +15,9 @@ if ($requestPath !== '/' && file_exists($staticFile) && !is_dir($staticFile)) {
 }
 
 // Everything else goes through Symfony
+// We include index.php content directly to avoid autoload_runtime.php
+// treating router.php's return value as the app return value
+$_SERVER['SCRIPT_FILENAME'] = __DIR__ . '/index.php';
+chdir(__DIR__);
 require __DIR__ . '/index.php';
+
