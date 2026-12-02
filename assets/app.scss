@@ -467,3 +467,61 @@ main {
   0%, 70% { opacity: 1; }
   100%     { opacity: 0; }
 }
+
+// ── Fold button ───────────────────────────────────────────────────────────────
+.fold-btn {
+  margin-left: auto;
+  color: $text-muted;
+  min-width: 2rem;
+
+  &:hover { color: $text; }
+}
+
+// ── Folded group (body hidden) ────────────────────────────────────────────────
+.group--folded {
+  padding-bottom: .6rem;
+
+  .group-header { margin-bottom: 0; }
+}
+
+// ── Fold row (multiple adjacent folded groups collapsed together) ─────────────
+.fold-row {
+  background: rgba($border, .5);
+  border: 1px dashed $border;
+  border-radius: 8px;
+  padding: .55rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  color: $text-muted;
+  font-size: .88rem;
+
+  .fold-row-icon { color: $folder-color; flex-shrink: 0; }
+
+  .fold-row-summary { font-weight: 600; white-space: nowrap; }
+
+  .fold-row-labels {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .8rem;
+  }
+}
+
+// ── Folded bar (single folded group shown individually after expanding a fold row) ──
+.folded-bar {
+  background: $surface;
+  border: 1px solid $border;
+  border-radius: 8px;
+  padding: .45rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  color: $text-muted;
+  font-size: .88rem;
+
+  .folded-bar-icon  { color: $folder-color; flex-shrink: 0; }
+  .folded-bar-label { font-weight: 600; color: $text; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .folded-bar-count { white-space: nowrap; }
+}

@@ -13,6 +13,7 @@ export default class extends Controller {
   connect() {
     this.element.addEventListener('group:toast',       e => this.showToast(e.detail.msg));
     this.element.addEventListener('group:playvideo',   e => this.openVideo(e.detail.path, e.detail.basename));
+    this.element.addEventListener('group:foldchange',  e => this._onFoldChange(e.detail));
     // Close modal on Escape
     this._keyHandler = e => { if (e.key === 'Escape') this.closeVideo(); };
     document.addEventListener('keydown', this._keyHandler);
@@ -45,7 +46,6 @@ export default class extends Controller {
     this.videoModalTarget.style.display  = 'none';
   }
 
-  // Called by the Scan form submit — uses cache if available
   scan(e) {
     e.preventDefault();
     const dir = this.dirInputTarget.value.trim();
@@ -55,7 +55,6 @@ export default class extends Controller {
     this._startScan(dir, false);
   }
 
-  // Called by the ↺ Rescan button — forces a fresh network traversal
   rescan(e) {
     e.preventDefault();
     const dir = this.dirInputTarget.value.trim();
@@ -128,7 +127,6 @@ export default class extends Controller {
         this._upsertGroup(group);
       }
 
-      // Show process bar as soon as we have at least one group — don't wait for done
       if (this.groupsContainerTarget.querySelectorAll('.group').length > 0) {
         this.processBarTarget.style.display = 'flex';
       }
@@ -136,6 +134,9 @@ export default class extends Controller {
       if (res.done) break;
       await new Promise(r => setTimeout(r, 10));
     }
+
+    // Rebuild fold rows after scan completes so initially-folded groups are grouped
+    this._rebuildFoldRows();
 
     this._setProgress(100, `Done — ${processed} images processed.`);
     setTimeout(() => this.progressWrapTarget.style.display = 'none', 2000);
@@ -155,7 +156,6 @@ export default class extends Controller {
     if (!el) {
       el = this._buildGroupEl(group);
       const groups = [...container.querySelectorAll('.group')];
-      // Sort descending — newest date (highest key) first
       const before = groups.find(g => g.dataset.key < group.key);
       before ? container.insertBefore(el, before) : container.appendChild(el);
     } else {
@@ -172,22 +172,17 @@ export default class extends Controller {
         }
       });
 
-      // Only update show-more if the user hasn't paginated beyond the initial batch.
-      // If they have, the row already has the correct offset — don't reset it.
-      const row            = el.querySelector('.show-more-row');
-      const currentOffset  = row ? parseInt(row.querySelector('.show-more-btn').dataset.offset, 10) : 0;
-      const initialOffset  = group.files.length;
+      const row           = el.querySelector('.show-more-row');
+      const currentOffset = row ? parseInt(row.querySelector('.show-more-btn').dataset.offset, 10) : 0;
+      const initialOffset = group.files.length;
 
       if (group.hasMore) {
         if (!row) {
-          // No row yet — add one
-          el.appendChild(this._buildShowMoreRow(group));
+          el.querySelector('.group-body').appendChild(this._buildShowMoreRow(group));
         } else if (currentOffset <= initialOffset) {
-          // User hasn't gone beyond initial batch — safe to update
           row.querySelector('.show-more-btn').dataset.offset = initialOffset;
           row.querySelector('.remaining').textContent = `(${group.hiddenCount} remaining)`;
         }
-        // If currentOffset > initialOffset, user has paginated — leave row alone
       } else if (row && currentOffset <= initialOffset) {
         row.remove();
       }
@@ -201,7 +196,6 @@ export default class extends Controller {
     div.dataset.key   = group.key;
     div.dataset.total = group.totalFiles;
     div.dataset.dups  = group.files.filter(f => f.isDuplicate).length;
-    // data-controller wires the group Stimulus controller
     div.setAttribute('data-controller', 'group');
     div.setAttribute('data-group-key-value', group.key);
 
@@ -222,12 +216,20 @@ export default class extends Controller {
           <button class="btn btn-secondary btn-sm" data-action="click->group#cancelEdit">Cancel</button>
         </div>
         <span class="badge-count">${group.totalFiles} file${group.totalFiles !== 1 ? 's' : ''}</span>
+        <button class="btn btn-secondary btn-sm fold-btn"
+                data-group-target="foldBtn"
+                data-action="click->group#toggleFold"
+                title="Fold">
+          <i class="fa-solid fa-chevron-up"></i>
+        </button>
       </div>
-      <div class="thumb-grid" data-group-target="grid"></div>`;
+      <div class="group-body" data-group-target="body">
+        <div class="thumb-grid" data-group-target="grid"></div>
+      </div>`;
 
     const grid = div.querySelector('.thumb-grid');
     group.files.forEach(f => grid.appendChild(this._buildThumb(f)));
-    if (group.hasMore) div.appendChild(this._buildShowMoreRow(group));
+    if (group.hasMore) div.querySelector('.group-body').appendChild(this._buildShowMoreRow(group));
     return div;
   }
 
@@ -284,7 +286,6 @@ export default class extends Controller {
         body:    JSON.stringify({keys, dir: sourceDir}),
       }).then(r => r.text());
 
-      // Server returns rendered HTML for the done page — navigate to it
       document.open();
       document.write(res);
       document.close();
@@ -314,6 +315,130 @@ export default class extends Controller {
     void t.offsetWidth;
     t.style.animation = 'fadeout 2.5s forwards';
     setTimeout(() => t.style.display = 'none', 2600);
+  }
+
+  // ── Fold rows ──────────────────────────────────────────────────────────────
+
+  /** Called when a group fires a foldchange event. */
+  _onFoldChange({ key, folded }) {
+    this._rebuildFoldRows();
+  }
+
+  /**
+   * Walk all direct children of #groups-container in DOM order.
+   * Remove any existing .fold-row elements, then re-insert them around runs of
+   * folded .group elements.
+   */
+  _rebuildFoldRows() {
+    const container = this.groupsContainerTarget;
+
+    // Remove existing fold rows
+    container.querySelectorAll('.fold-row').forEach(r => r.remove());
+
+    // Collect children snapshot (only .group elements, in DOM order)
+    const groups = [...container.querySelectorAll('.group')];
+    if (groups.length === 0) return;
+
+    // Find runs of consecutive folded groups
+    let runStart = null;
+    const flushRun = (endExclusive) => {
+      if (runStart === null) return;
+      const run = groups.slice(runStart, endExclusive);
+      if (run.length >= 2) {
+        // Insert a fold-row before the first group in the run
+        const foldRow = this._buildFoldRow(run);
+        container.insertBefore(foldRow, run[0]);
+      }
+      runStart = null;
+    };
+
+    groups.forEach((g, i) => {
+      const folded = g.classList.contains('group--folded');
+      if (folded) {
+        if (runStart === null) runStart = i;
+      } else {
+        flushRun(i);
+      }
+    });
+    flushRun(groups.length); // flush trailing run
+  }
+
+  /**
+   * Build a fold-row element for a run of folded groups.
+   * Shows a summary and lets the user expand to see individual folded items.
+   */
+  _buildFoldRow(run) {
+    const labels = run.map(g => {
+      const lbl = g.querySelector('.folder-label')?.textContent || g.dataset.key;
+      return this._esc(lbl);
+    });
+    const fileCount = run.reduce((s, g) => s + parseInt(g.dataset.total || 0), 0);
+    const noun      = run.length === 1 ? 'group' : 'groups';
+
+    const row = document.createElement('div');
+    row.className = 'fold-row';
+    row.dataset.keys = run.map(g => g.dataset.key).join('\n');
+
+    row.innerHTML = `
+      <span class="fold-row-icon"><i class="fa-solid fa-layer-group"></i></span>
+      <span class="fold-row-summary">
+        ${run.length} folded ${noun} &mdash; ${fileCount} file${fileCount !== 1 ? 's' : ''}
+      </span>
+      <span class="fold-row-labels">${labels.join(', ')}</span>
+      <button class="btn btn-secondary btn-sm fold-row-expand"
+              title="Show folded groups individually">
+        <i class="fa-solid fa-eye"></i> Show
+      </button>`;
+
+    // "Show" expands the fold row into individual folded bars (not unfolding them)
+    row.querySelector('.fold-row-expand').addEventListener('click', () => {
+      this._expandFoldRow(row, run);
+    });
+
+    return row;
+  }
+
+  /**
+   * Replace a fold-row with a mini-bar for each folded group in the run.
+   * Each mini-bar has an "Unfold" button to fully restore that one group.
+   */
+  _expandFoldRow(foldRow, run) {
+    // Build a mini-bar for every group in the run and insert them in place of foldRow
+    run.forEach(g => {
+      const bar = this._buildFoldedBar(g);
+      foldRow.parentNode.insertBefore(bar, foldRow);
+    });
+    foldRow.remove();
+  }
+
+  _buildFoldedBar(groupEl) {
+    const label     = groupEl.querySelector('.folder-label')?.textContent || groupEl.dataset.key;
+    const fileCount = parseInt(groupEl.dataset.total || 0);
+    const key       = groupEl.dataset.key;
+
+    const bar = document.createElement('div');
+    bar.className     = 'folded-bar';
+    bar.dataset.forKey = key;
+
+    bar.innerHTML = `
+      <span class="folded-bar-icon"><i class="fa-solid fa-folder"></i></span>
+      <span class="folded-bar-label">${this._esc(label)}</span>
+      <span class="folded-bar-count">${fileCount} file${fileCount !== 1 ? 's' : ''}</span>
+      <button class="btn btn-secondary btn-sm"
+              title="Unfold this group">
+        <i class="fa-solid fa-chevron-down"></i> Unfold
+      </button>`;
+
+    bar.querySelector('button').addEventListener('click', () => {
+      // Find the group controller and call _unfold() on it
+      const ctrl = this.application.getControllerForElementAndIdentifier(groupEl, 'group');
+      if (ctrl) ctrl.toggleFold();   // was folded → will unfold
+      bar.remove();
+      // Rebuild fold rows so adjacent groups are re-grouped correctly
+      this._rebuildFoldRows();
+    });
+
+    return bar;
   }
 
   _esc(s) {
