@@ -131,12 +131,15 @@ export default class extends Controller {
         this.processBarTarget.style.display = 'flex';
       }
 
+      // Rebuild fold rows after each batch so folded groups group up during scan
+      requestAnimationFrame(() => this._rebuildFoldRows());
+
       if (res.done) break;
       await new Promise(r => setTimeout(r, 10));
     }
 
-    // Rebuild fold rows after scan completes so initially-folded groups are grouped
-    this._rebuildFoldRows();
+    // Final rebuild once scan is fully done
+    requestAnimationFrame(() => this._rebuildFoldRows());
 
     this._setProgress(100, `Done — ${processed} images processed.`);
     setTimeout(() => this.progressWrapTarget.style.display = 'none', 2000);
@@ -332,35 +335,38 @@ export default class extends Controller {
   _rebuildFoldRows() {
     const container = this.groupsContainerTarget;
 
-    // Remove existing fold rows
-    container.querySelectorAll('.fold-row').forEach(r => r.remove());
+    // Remove existing fold rows and folded bars (clean slate)
+    container.querySelectorAll('.fold-row, .folded-bar').forEach(r => r.remove());
 
-    // Collect children snapshot (only .group elements, in DOM order)
     const groups = [...container.querySelectorAll('.group')];
     if (groups.length === 0) return;
 
-    // Find runs of consecutive folded groups
+    // Always sync visibility: folded groups are hidden, unfolded ones are visible
+    groups.forEach(g => {
+      g.style.display = g.classList.contains('group--folded') ? 'none' : '';
+    });
+
+    // Insert a fold-row before each run of 2+ consecutive folded groups
     let runStart = null;
     const flushRun = (endExclusive) => {
       if (runStart === null) return;
       const run = groups.slice(runStart, endExclusive);
       if (run.length >= 2) {
-        // Insert a fold-row before the first group in the run
         const foldRow = this._buildFoldRow(run);
+        // Insert before the first hidden group in the run
         container.insertBefore(foldRow, run[0]);
       }
       runStart = null;
     };
 
     groups.forEach((g, i) => {
-      const folded = g.classList.contains('group--folded');
-      if (folded) {
+      if (g.classList.contains('group--folded')) {
         if (runStart === null) runStart = i;
       } else {
         flushRun(i);
       }
     });
-    flushRun(groups.length); // flush trailing run
+    flushRun(groups.length);
   }
 
   /**
@@ -390,10 +396,11 @@ export default class extends Controller {
         <i class="fa-solid fa-eye"></i> Show
       </button>`;
 
-    // "Show" expands the fold row into individual folded bars (not unfolding them)
+    // "Show" toggles between merged fold-row and individual folded bars
     row.querySelector('.fold-row-expand').addEventListener('click', () => {
       this._expandFoldRow(row, run);
     });
+    row._foldRun = run; // keep reference for re-collapse
 
     return row;
   }
