@@ -108,15 +108,6 @@ class ServeCommand extends Command
         return Command::SUCCESS;
     }
 
-    private function getNetworkIp(): ?string
-    {
-        if (PHP_OS_FAMILY === 'Windows') {
-            $output = shell_exec('powershell -command "(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -ne \'127.0.0.1\' } | Select-Object -First 1).IPAddress"');
-            return $output ? trim($output) : null;
-        }
-        $output = shell_exec("hostname -I 2>/dev/null | awk '{print $1}'");
-        return $output ? trim($output) : null;
-    }
 
     private function openBrowser(string $url): void
     {

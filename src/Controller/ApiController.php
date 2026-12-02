@@ -23,10 +23,6 @@ class ApiController extends AbstractController
         private readonly int $thumbsInitial,
     ) {}
 
-    /**
-     * Force a fresh scan, ignoring any cached state.
-     * POST /api/scan/init  { dir, force: true }
-     */
     #[Route('/scan/init', name: 'api_scan_init', methods: ['POST'])]
     public function scanInit(Request $request): JsonResponse
     {
